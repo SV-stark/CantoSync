@@ -25,10 +25,8 @@ UpdateService updateService(Ref ref) {
 }
 
 class UpdateService {
-  UpdateService({
-    http.Client? client,
-    this.currentVersionOverride,
-  }) : _client = client ?? http.Client();
+  UpdateService({http.Client? client, this.currentVersionOverride})
+    : _client = client ?? http.Client();
 
   final http.Client _client;
   final String? currentVersionOverride;
@@ -63,11 +61,7 @@ class UpdateService {
         logger.w('Update check returned HTTP ${response.statusCode}');
       }
     } catch (e, stack) {
-      logger.e(
-        'Error checking for updates',
-        error: e,
-        stackTrace: stack,
-      );
+      logger.e('Error checking for updates', error: e, stackTrace: stack);
     }
     return null;
   }
@@ -81,9 +75,7 @@ class UpdateService {
     final currentParts = _parseVersion(current);
     final latestParts = _parseVersion(latest);
     if (currentParts == null || latestParts == null) {
-      logger.w(
-        'Could not compare versions: current=$current latest=$latest',
-      );
+      logger.w('Could not compare versions: current=$current latest=$latest');
       return false;
     }
 

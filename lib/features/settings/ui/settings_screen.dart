@@ -1,8 +1,14 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:canto_sync/core/constants/app_constants.dart';
 import 'package:canto_sync/core/services/app_settings_service.dart';
+import 'package:canto_sync/core/services/backup_service.dart';
+import 'package:canto_sync/core/services/keyboard_shortcuts_service.dart';
+import 'package:canto_sync/core/services/playback_sync_service.dart';
 import 'package:canto_sync/core/services/update_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
@@ -127,14 +133,97 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
+    try {
+      final jsonStr = await ref.read(backupServiceProvider).exportToJson();
+      final outputUri = await FilePicker.saveFile(
+        dialogTitle: 'Export CantoSync Backup',
+        fileName: 'cantosync_backup.json',
+        bytes: utf8.encode(jsonStr),
+      );
+      if (outputUri == null) return;
+      if (!context.mounted) return;
+      displayInfoBar(
+        context,
+        builder: (context, close) => InfoBar(
+          title: const Text('Backup Exported'),
+          content: Text('Saved backup to ${outputUri.toFilePath()}'),
+          severity: InfoBarSeverity.success,
+          onClose: close,
+        ),
+      );
+    } catch (e, stack) {
+      logger.e('Backup export failed', error: e, stackTrace: stack);
+      if (!context.mounted) return;
+      displayInfoBar(
+        context,
+        builder: (context, close) => InfoBar(
+          title: const Text('Export Failed'),
+          content: Text('$e'),
+          severity: InfoBarSeverity.error,
+          onClose: close,
+        ),
+      );
+    }
+  }
+
+  Future<void> _importBackup(BuildContext context, WidgetRef ref) async {
+    try {
+      final files = await FilePicker.pickFiles(
+        dialogTitle: 'Restore CantoSync Backup',
+        allowedExtensions: ['json'],
+        type: FileType.custom,
+      );
+      if (files.isEmpty) return;
+      final filePath = files.first.path;
+      if (filePath == null) return;
+
+      final content = await File(filePath).readAsString();
+      final summary = await ref
+          .read(backupServiceProvider)
+          .importFromJson(content);
+      ref.invalidate(appSettingsProvider);
+      ref.invalidate(keyboardShortcutsProvider);
+      if (!context.mounted) return;
+      displayInfoBar(
+        context,
+        builder: (context, close) => InfoBar(
+          title: const Text('Backup Restored'),
+          content: Text(
+            'Updated ${summary.booksUpdated} book(s), '
+            '${summary.shortcutsRestored} shortcut(s), and '
+            '${summary.dailyStatsRestored} daily stat record(s).',
+          ),
+          severity: InfoBarSeverity.success,
+          onClose: close,
+        ),
+      );
+    } catch (e, stack) {
+      logger.e('Backup restore failed', error: e, stackTrace: stack);
+      if (!context.mounted) return;
+      displayInfoBar(
+        context,
+        builder: (context, close) => InfoBar(
+          title: const Text('Restore Failed'),
+          content: Text('$e'),
+          severity: InfoBarSeverity.error,
+          onClose: close,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsProvider);
+    final hasMiniPlayer = ref.watch(currentBookPathProvider) != null;
 
     return ScaffoldPage(
       header: const PageHeader(title: Text('Settings')),
       content: ListView(
-        padding: const EdgeInsets.only(bottom: 40),
+        padding: EdgeInsets.only(
+          bottom: hasMiniPlayer ? AppConstants.miniPlayerClearance : 40,
+        ),
         children: [
           // Appearance Section
           _buildSectionCard(
@@ -458,6 +547,208 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
 
+          // Playback Behavior & Goals Section
+          _buildSectionCard(
+            context,
+            icon: FluentIcons.play_resume,
+            iconColor: Colors.blue,
+            title: 'Playback Behavior & Goals',
+            subtitle:
+                'Skip intervals, smart rewind, series auto-play, and daily goal',
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Skip Backward Interval'),
+                    ComboBox<int>(
+                      value: settings.skipBackwardSeconds,
+                      items: const [5, 10, 15, 30, 45, 60]
+                          .map(
+                            (s) => ComboBoxItem<int>(
+                              value: s,
+                              child: Text('${s}s'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .setSkipBackwardSeconds(v);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Skip Forward Interval'),
+                    ComboBox<int>(
+                      value: settings.skipForwardSeconds,
+                      items: const [5, 10, 15, 30, 45, 60]
+                          .map(
+                            (s) => ComboBoxItem<int>(
+                              value: s,
+                              child: Text('${s}s'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .setSkipForwardSeconds(v);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Smart Rewind on Resume'),
+                          Text(
+                            'Step back when resuming after a 5+ minute pause',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (settings.smartRewindEnabled) ...[
+                          ComboBox<int>(
+                            value: settings.smartRewindSeconds,
+                            items: const [3, 5, 10, 15]
+                                .map(
+                                  (s) => ComboBoxItem<int>(
+                                    value: s,
+                                    child: Text('${s}s'),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                ref
+                                    .read(appSettingsProvider.notifier)
+                                    .setSmartRewindSeconds(v);
+                              }
+                            },
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                        ToggleSwitch(
+                          checked: settings.smartRewindEnabled,
+                          onChanged: (v) => ref
+                              .read(appSettingsProvider.notifier)
+                              .setSmartRewindEnabled(v),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Auto-Play Next in Series'),
+                          Text(
+                            'Automatically start the next book when one finishes',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ToggleSwitch(
+                      checked: settings.autoPlayNextInSeries,
+                      onChanged: (v) => ref
+                          .read(appSettingsProvider.notifier)
+                          .setAutoPlayNextInSeries(v),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Daily Listening Goal'),
+                    ComboBox<int>(
+                      value: settings.dailyGoalMinutes,
+                      items: const [15, 30, 45, 60, 90, 120]
+                          .map(
+                            (m) => ComboBoxItem<int>(
+                              value: m,
+                              child: Text('$m min'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .setDailyGoalMinutes(v);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Backup & Restore Section
+          _buildSectionCard(
+            context,
+            icon: FluentIcons.save_all,
+            iconColor: Colors.green,
+            title: 'Backup & Restore',
+            subtitle:
+                'Export or restore progress, bookmarks, shortcuts, and stats',
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton(
+                  onPressed: () => _exportBackup(context, ref),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(FluentIcons.download, size: 14),
+                      SizedBox(width: 8),
+                      Text('Export Backup (JSON)'),
+                    ],
+                  ),
+                ),
+                Button(
+                  onPressed: () => _importBackup(context, ref),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(FluentIcons.upload, size: 14),
+                      SizedBox(width: 8),
+                      Text('Restore Backup (JSON)'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
           // Updates Section
           _buildSectionCard(
             context,
@@ -613,9 +904,7 @@ class SettingsScreen extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: iconColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: iconColor.withValues(alpha: 0.3),
-                    ),
+                    border: Border.all(color: iconColor.withValues(alpha: 0.3)),
                   ),
                   child: Icon(icon, color: iconColor, size: 24),
                 ),
@@ -626,14 +915,17 @@ class SettingsScreen extends ConsumerWidget {
                     children: [
                       Text(
                         title,
-                        style: theme.typography.subtitle
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: theme.typography.subtitle?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         subtitle,
                         style: theme.typography.caption?.copyWith(
-                          color: theme.typography.caption?.color?.withValues(alpha: 0.7),
+                          color: theme.typography.caption?.color?.withValues(
+                            alpha: 0.7,
+                          ),
                         ),
                       ),
                     ],
@@ -841,175 +1133,165 @@ class SettingsScreen extends ConsumerWidget {
                             theme.accentColor.withValues(alpha: 0.7),
                           ],
                         ),
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: FluentTheme.of(
-                                  context,
-                                ).accentColor.withValues(alpha: 0.4),
-                                blurRadius: 20,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: FluentTheme.of(
+                              context,
+                            ).accentColor.withValues(alpha: 0.4),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
                           ),
-                          child: const Center(
-                            child: Icon(
-                              FluentIcons.play_resume,
-                              color: Colors.white,
-                              size: 40,
-                            ),
-                          ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          FluentIcons.play_resume,
+                          color: Colors.white,
+                          size: 40,
                         ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'CantoSync',
-                          style: FluentTheme.of(context).typography.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'CantoSync',
+                      style: FluentTheme.of(context).typography.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    appVersionAsync.when(
+                      data: (version) => Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
                         ),
-                        const SizedBox(height: 8),
-                        appVersionAsync.when(
-                          data: (version) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: FluentTheme.of(
-                                context,
-                              ).accentColor.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: FluentTheme.of(
-                                  context,
-                                ).accentColor.withValues(alpha: 0.3),
-                              ),
-                            ),
-                            child: Text(
-                              version,
-                              style: TextStyle(
-                                color: FluentTheme.of(context).accentColor,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                          loading: () => const ProgressRing(strokeWidth: 2),
-                          error: (error, stackTrace) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: FluentTheme.of(
-                                context,
-                              ).accentColor.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              'v1.0.0',
-                              style: TextStyle(
-                                color: FluentTheme.of(context).accentColor,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'A production-grade audiobook player built with Flutter & Fluent UI',
-                          style: FluentTheme.of(
+                        decoration: BoxDecoration(
+                          color: FluentTheme.of(
                             context,
-                          ).typography.body?.copyWith(color: Colors.grey),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Links and Info
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        _buildAboutLink(
-                          context,
-                          icon: FluentIcons.code,
-                          title: 'GitHub Repository',
-                          subtitle: 'View source code and contribute',
-                          url: 'https://github.com/SV-stark/CantoSync',
-                        ),
-                        const SizedBox(height: 12),
-                        _buildAboutLink(
-                          context,
-                          icon: FluentIcons.globe,
-                          title: 'Website',
-                          subtitle: 'Visit our official website',
-                          url: 'https://cantosync.app',
-                        ),
-                        const SizedBox(height: 12),
-                        _buildAboutLink(
-                          context,
-                          icon: FluentIcons.issue_tracking,
-                          title: 'Report an Issue',
-                          subtitle: 'Help us improve by reporting bugs',
-                          url: 'https://github.com/SV-stark/CantoSync/issues',
-                        ),
-                        const Divider(),
-                        // Build Info
-                        packageInfoAsync.when(
-                          data: (info) => Wrap(
-                            spacing: 20,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              _buildBuildInfoItem(
-                                context,
-                                'Build',
-                                info.buildNumber,
-                              ),
-                              _buildBuildInfoItem(
-                                context,
-                                'Package',
-                                info.packageName.split('.').last,
-                              ),
-                              _buildBuildInfoItem(
-                                context,
-                                'Framework',
-                                'Flutter',
-                              ),
-                            ],
-                          ),
-                          loading: () => const ProgressRing(strokeWidth: 2),
-                          error: (error, stackTrace) => Wrap(
-                            spacing: 20,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              _buildBuildInfoItem(context, 'Build', 'Unknown'),
-                              _buildBuildInfoItem(
-                                context,
-                                'Framework',
-                                'Flutter',
-                              ),
-                            ],
+                          ).accentColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: FluentTheme.of(
+                              context,
+                            ).accentColor.withValues(alpha: 0.3),
                           ),
                         ),
-                        const SizedBox(height: 20),
-                        Text(
-                          '© 2026 CantoSync. All rights reserved.',
-                          style: FluentTheme.of(context).typography.caption
-                              ?.copyWith(
-                                color: Colors.grey.withValues(alpha: 0.7),
-                              ),
+                        child: Text(
+                          version,
+                          style: TextStyle(
+                            color: FluentTheme.of(context).accentColor,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
                         ),
-                      ],
+                      ),
+                      loading: () => const ProgressRing(strokeWidth: 2),
+                      error: (error, stackTrace) => Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FluentTheme.of(
+                            context,
+                          ).accentColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'v1.0.0',
+                          style: TextStyle(
+                            color: FluentTheme.of(context).accentColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Text(
+                      'A production-grade audiobook player built with Flutter & Fluent UI',
+                      style: FluentTheme.of(
+                        context,
+                      ).typography.body?.copyWith(color: Colors.grey),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
-            );
-          },
+              // Links and Info
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    _buildAboutLink(
+                      context,
+                      icon: FluentIcons.code,
+                      title: 'GitHub Repository',
+                      subtitle: 'View source code and contribute',
+                      url: 'https://github.com/SV-stark/CantoSync',
+                    ),
+                    const SizedBox(height: 12),
+                    _buildAboutLink(
+                      context,
+                      icon: FluentIcons.globe,
+                      title: 'Website',
+                      subtitle: 'Visit our official website',
+                      url: 'https://cantosync.app',
+                    ),
+                    const SizedBox(height: 12),
+                    _buildAboutLink(
+                      context,
+                      icon: FluentIcons.issue_tracking,
+                      title: 'Report an Issue',
+                      subtitle: 'Help us improve by reporting bugs',
+                      url: 'https://github.com/SV-stark/CantoSync/issues',
+                    ),
+                    const Divider(),
+                    // Build Info
+                    packageInfoAsync.when(
+                      data: (info) => Wrap(
+                        spacing: 20,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          _buildBuildInfoItem(
+                            context,
+                            'Build',
+                            info.buildNumber,
+                          ),
+                          _buildBuildInfoItem(
+                            context,
+                            'Package',
+                            info.packageName.split('.').last,
+                          ),
+                          _buildBuildInfoItem(context, 'Framework', 'Flutter'),
+                        ],
+                      ),
+                      loading: () => const ProgressRing(strokeWidth: 2),
+                      error: (error, stackTrace) => Wrap(
+                        spacing: 20,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          _buildBuildInfoItem(context, 'Build', 'Unknown'),
+                          _buildBuildInfoItem(context, 'Framework', 'Flutter'),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      '© 2026 CantoSync. All rights reserved.',
+                      style: FluentTheme.of(context).typography.caption
+                          ?.copyWith(color: Colors.grey.withValues(alpha: 0.7)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
-      }
+      },
+    );
+  }
 
   Widget _buildAboutLink(
     BuildContext context, {

@@ -72,7 +72,10 @@ void main() {
     test('collection filter filters books correctly', () {
       final favorites = filterBooks(allBooks, '', 'Favorites');
       expect(favorites.length, 2);
-      expect(favorites.map((b) => b.title), containsAll(['The Hobbit', 'Project Hail Mary']));
+      expect(
+        favorites.map((b) => b.title),
+        containsAll(['The Hobbit', 'Project Hail Mary']),
+      );
 
       final fantasy = filterBooks(allBooks, '', 'Fantasy');
       expect(fantasy.length, 1);
@@ -101,6 +104,115 @@ void main() {
 
       final matchEmpty = filterBooks([emptyBook], '', null);
       expect(matchEmpty.length, 1);
+    });
+
+    test('statusFilter filters unstarted, inProgress, and finished', () {
+      final unstarted = Book(
+        title: 'Unstarted',
+        durationSeconds: 100,
+        positionSeconds: 0,
+      );
+      final inProgress = Book(
+        title: 'In Progress',
+        durationSeconds: 100,
+        positionSeconds: 50,
+      );
+      final finished = Book(
+        title: 'Finished',
+        durationSeconds: 100,
+        positionSeconds: 96,
+      );
+      final books = [unstarted, inProgress, finished];
+
+      expect(
+        filterBooks(
+          books,
+          '',
+          null,
+          statusFilter: LibraryStatusFilter.unstarted,
+        ).map((b) => b.title),
+        ['Unstarted'],
+      );
+      expect(
+        filterBooks(
+          books,
+          '',
+          null,
+          statusFilter: LibraryStatusFilter.inProgress,
+        ).map((b) => b.title),
+        ['In Progress'],
+      );
+      expect(
+        filterBooks(
+          books,
+          '',
+          null,
+          statusFilter: LibraryStatusFilter.finished,
+        ).map((b) => b.title),
+        ['Finished'],
+      );
+    });
+
+    test('sortOption sorts by title, author, progress, and recent', () {
+      final b1 = Book(
+        title: 'Zebra',
+        author: 'Bob',
+        durationSeconds: 100,
+        positionSeconds: 20,
+        lastPlayed: DateTime(2026, 1, 1),
+      );
+      final b2 = Book(
+        title: 'Alpha',
+        author: 'Charlie',
+        durationSeconds: 100,
+        positionSeconds: 80,
+        lastPlayed: DateTime(2026, 1, 3),
+      );
+      final b3 = Book(
+        title: 'Middle',
+        author: 'Alice',
+        durationSeconds: 100,
+        positionSeconds: 50,
+        lastPlayed: DateTime(2026, 1, 2),
+      );
+      final books = [b1, b2, b3];
+
+      expect(
+        filterBooks(
+          books,
+          '',
+          null,
+          sortOption: LibrarySortOption.title,
+        ).map((b) => b.title),
+        ['Alpha', 'Middle', 'Zebra'],
+      );
+      expect(
+        filterBooks(
+          books,
+          '',
+          null,
+          sortOption: LibrarySortOption.author,
+        ).map((b) => b.author),
+        ['Alice', 'Bob', 'Charlie'],
+      );
+      expect(
+        filterBooks(
+          books,
+          '',
+          null,
+          sortOption: LibrarySortOption.progress,
+        ).map((b) => b.title),
+        ['Alpha', 'Middle', 'Zebra'],
+      );
+      expect(
+        filterBooks(
+          books,
+          '',
+          null,
+          sortOption: LibrarySortOption.recent,
+        ).map((b) => b.title),
+        ['Alpha', 'Middle', 'Zebra'],
+      );
     });
   });
 }

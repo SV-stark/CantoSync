@@ -23,43 +23,90 @@ const IsarAppSettingsSchema = CollectionSchema(
       type: IsarType.byte,
       enumMap: _IsarAppSettingsaudioPresetEnumValueMap,
     ),
-    r'libraryPaths': PropertySchema(
+    r'autoPlayNextInSeries': PropertySchema(
       id: 1,
+      name: r'autoPlayNextInSeries',
+      type: IsarType.bool,
+    ),
+    r'dailyGoalMinutes': PropertySchema(
+      id: 2,
+      name: r'dailyGoalMinutes',
+      type: IsarType.long,
+    ),
+    r'libraryPaths': PropertySchema(
+      id: 3,
       name: r'libraryPaths',
       type: IsarType.stringList,
     ),
     r'loudnessNormalization': PropertySchema(
-      id: 2,
+      id: 4,
       name: r'loudnessNormalization',
       type: IsarType.bool,
     ),
     r'playerThemeMode': PropertySchema(
-      id: 3,
+      id: 5,
       name: r'playerThemeMode',
       type: IsarType.byte,
       enumMap: _IsarAppSettingsplayerThemeModeEnumValueMap,
     ),
     r'showCoverReflection': PropertySchema(
-      id: 4,
+      id: 6,
       name: r'showCoverReflection',
       type: IsarType.bool,
     ),
     r'showWaveform': PropertySchema(
-      id: 5,
+      id: 7,
       name: r'showWaveform',
       type: IsarType.bool,
     ),
+    r'skipBackwardSeconds': PropertySchema(
+      id: 8,
+      name: r'skipBackwardSeconds',
+      type: IsarType.long,
+    ),
+    r'skipForwardSeconds': PropertySchema(
+      id: 9,
+      name: r'skipForwardSeconds',
+      type: IsarType.long,
+    ),
     r'skipSilence': PropertySchema(
-      id: 6,
+      id: 10,
       name: r'skipSilence',
       type: IsarType.bool,
     ),
+    r'smartRewindEnabled': PropertySchema(
+      id: 11,
+      name: r'smartRewindEnabled',
+      type: IsarType.bool,
+    ),
+    r'smartRewindSeconds': PropertySchema(
+      id: 12,
+      name: r'smartRewindSeconds',
+      type: IsarType.long,
+    ),
     r'themeMode': PropertySchema(
-      id: 7,
+      id: 13,
       name: r'themeMode',
       type: IsarType.byte,
       enumMap: _IsarAppSettingsthemeModeEnumValueMap,
     ),
+    r'windowHeight': PropertySchema(
+      id: 14,
+      name: r'windowHeight',
+      type: IsarType.double,
+    ),
+    r'windowMaximized': PropertySchema(
+      id: 15,
+      name: r'windowMaximized',
+      type: IsarType.bool,
+    ),
+    r'windowWidth': PropertySchema(
+      id: 16,
+      name: r'windowWidth',
+      type: IsarType.double,
+    ),
+    r'windowX': PropertySchema(id: 17, name: r'windowX', type: IsarType.double),
+    r'windowY': PropertySchema(id: 18, name: r'windowY', type: IsarType.double),
   },
 
   estimateSize: _isarAppSettingsEstimateSize,
@@ -100,13 +147,24 @@ void _isarAppSettingsSerialize(
   Map<Type, List<int>> allOffsets,
 ) {
   writer.writeByte(offsets[0], object.audioPreset.index);
-  writer.writeStringList(offsets[1], object.libraryPaths);
-  writer.writeBool(offsets[2], object.loudnessNormalization);
-  writer.writeByte(offsets[3], object.playerThemeMode.index);
-  writer.writeBool(offsets[4], object.showCoverReflection);
-  writer.writeBool(offsets[5], object.showWaveform);
-  writer.writeBool(offsets[6], object.skipSilence);
-  writer.writeByte(offsets[7], object.themeMode.index);
+  writer.writeBool(offsets[1], object.autoPlayNextInSeries);
+  writer.writeLong(offsets[2], object.dailyGoalMinutes);
+  writer.writeStringList(offsets[3], object.libraryPaths);
+  writer.writeBool(offsets[4], object.loudnessNormalization);
+  writer.writeByte(offsets[5], object.playerThemeMode.index);
+  writer.writeBool(offsets[6], object.showCoverReflection);
+  writer.writeBool(offsets[7], object.showWaveform);
+  writer.writeLong(offsets[8], object.skipBackwardSeconds);
+  writer.writeLong(offsets[9], object.skipForwardSeconds);
+  writer.writeBool(offsets[10], object.skipSilence);
+  writer.writeBool(offsets[11], object.smartRewindEnabled);
+  writer.writeLong(offsets[12], object.smartRewindSeconds);
+  writer.writeByte(offsets[13], object.themeMode.index);
+  writer.writeDouble(offsets[14], object.windowHeight);
+  writer.writeBool(offsets[15], object.windowMaximized);
+  writer.writeDouble(offsets[16], object.windowWidth);
+  writer.writeDouble(offsets[17], object.windowX);
+  writer.writeDouble(offsets[18], object.windowY);
 }
 
 IsarAppSettings _isarAppSettingsDeserialize(
@@ -121,22 +179,33 @@ IsarAppSettings _isarAppSettingsDeserialize(
         offsets[0],
       )] ??
       AudioPreset.flat;
+  object.autoPlayNextInSeries = reader.readBool(offsets[1]);
+  object.dailyGoalMinutes = reader.readLong(offsets[2]);
   object.id = id;
-  object.libraryPaths = reader.readStringList(offsets[1]) ?? [];
-  object.loudnessNormalization = reader.readBool(offsets[2]);
+  object.libraryPaths = reader.readStringList(offsets[3]) ?? [];
+  object.loudnessNormalization = reader.readBool(offsets[4]);
   object.playerThemeMode =
       _IsarAppSettingsplayerThemeModeValueEnumMap[reader.readByteOrNull(
-        offsets[3],
+        offsets[5],
       )] ??
       PlayerThemeMode.standard;
-  object.showCoverReflection = reader.readBool(offsets[4]);
-  object.showWaveform = reader.readBool(offsets[5]);
-  object.skipSilence = reader.readBool(offsets[6]);
+  object.showCoverReflection = reader.readBool(offsets[6]);
+  object.showWaveform = reader.readBool(offsets[7]);
+  object.skipBackwardSeconds = reader.readLong(offsets[8]);
+  object.skipForwardSeconds = reader.readLong(offsets[9]);
+  object.skipSilence = reader.readBool(offsets[10]);
+  object.smartRewindEnabled = reader.readBool(offsets[11]);
+  object.smartRewindSeconds = reader.readLong(offsets[12]);
   object.themeMode =
       _IsarAppSettingsthemeModeValueEnumMap[reader.readByteOrNull(
-        offsets[7],
+        offsets[13],
       )] ??
       ThemeMode.system;
+  object.windowHeight = reader.readDoubleOrNull(offsets[14]);
+  object.windowMaximized = reader.readBool(offsets[15]);
+  object.windowWidth = reader.readDoubleOrNull(offsets[16]);
+  object.windowX = reader.readDoubleOrNull(offsets[17]);
+  object.windowY = reader.readDoubleOrNull(offsets[18]);
   return object;
 }
 
@@ -154,27 +223,49 @@ P _isarAppSettingsDeserializeProp<P>(
               AudioPreset.flat)
           as P;
     case 1:
-      return (reader.readStringList(offset) ?? []) as P;
-    case 2:
       return (reader.readBool(offset)) as P;
+    case 2:
+      return (reader.readLong(offset)) as P;
     case 3:
+      return (reader.readStringList(offset) ?? []) as P;
+    case 4:
+      return (reader.readBool(offset)) as P;
+    case 5:
       return (_IsarAppSettingsplayerThemeModeValueEnumMap[reader.readByteOrNull(
                 offset,
               )] ??
               PlayerThemeMode.standard)
           as P;
-    case 4:
-      return (reader.readBool(offset)) as P;
-    case 5:
-      return (reader.readBool(offset)) as P;
     case 6:
       return (reader.readBool(offset)) as P;
     case 7:
+      return (reader.readBool(offset)) as P;
+    case 8:
+      return (reader.readLong(offset)) as P;
+    case 9:
+      return (reader.readLong(offset)) as P;
+    case 10:
+      return (reader.readBool(offset)) as P;
+    case 11:
+      return (reader.readBool(offset)) as P;
+    case 12:
+      return (reader.readLong(offset)) as P;
+    case 13:
       return (_IsarAppSettingsthemeModeValueEnumMap[reader.readByteOrNull(
                 offset,
               )] ??
               ThemeMode.system)
           as P;
+    case 14:
+      return (reader.readDoubleOrNull(offset)) as P;
+    case 15:
+      return (reader.readBool(offset)) as P;
+    case 16:
+      return (reader.readDoubleOrNull(offset)) as P;
+    case 17:
+      return (reader.readDoubleOrNull(offset)) as P;
+    case 18:
+      return (reader.readDoubleOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
   }
@@ -358,6 +449,73 @@ extension IsarAppSettingsQueryFilter
       return query.addFilterCondition(
         FilterCondition.between(
           property: r'audioPreset',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  autoPlayNextInSeriesEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'autoPlayNextInSeries',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  dailyGoalMinutesEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'dailyGoalMinutes', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  dailyGoalMinutesGreaterThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'dailyGoalMinutes',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  dailyGoalMinutesLessThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'dailyGoalMinutes',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  dailyGoalMinutesBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'dailyGoalMinutes',
           lower: lower,
           includeLower: includeLower,
           upper: upper,
@@ -702,10 +860,184 @@ extension IsarAppSettingsQueryFilter
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  skipBackwardSecondsEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'skipBackwardSeconds', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  skipBackwardSecondsGreaterThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'skipBackwardSeconds',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  skipBackwardSecondsLessThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'skipBackwardSeconds',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  skipBackwardSecondsBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'skipBackwardSeconds',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  skipForwardSecondsEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'skipForwardSeconds', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  skipForwardSecondsGreaterThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'skipForwardSeconds',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  skipForwardSecondsLessThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'skipForwardSeconds',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  skipForwardSecondsBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'skipForwardSeconds',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
   skipSilenceEqualTo(bool value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
         FilterCondition.equalTo(property: r'skipSilence', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  smartRewindEnabledEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'smartRewindEnabled', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  smartRewindSecondsEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'smartRewindSeconds', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  smartRewindSecondsGreaterThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'smartRewindSeconds',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  smartRewindSecondsLessThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'smartRewindSeconds',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  smartRewindSecondsBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'smartRewindSeconds',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
       );
     });
   }
@@ -764,6 +1096,387 @@ extension IsarAppSettingsQueryFilter
       );
     });
   }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowHeightIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'windowHeight'),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowHeightIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'windowHeight'),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowHeightEqualTo(double? value, {double epsilon = Query.epsilon}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'windowHeight',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowHeightGreaterThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'windowHeight',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowHeightLessThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'windowHeight',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowHeightBetween(
+    double? lower,
+    double? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'windowHeight',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowMaximizedEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'windowMaximized', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowWidthIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'windowWidth'),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowWidthIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'windowWidth'),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowWidthEqualTo(double? value, {double epsilon = Query.epsilon}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'windowWidth',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowWidthGreaterThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'windowWidth',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowWidthLessThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'windowWidth',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowWidthBetween(
+    double? lower,
+    double? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'windowWidth',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowXIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'windowX'),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowXIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'windowX'),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowXEqualTo(double? value, {double epsilon = Query.epsilon}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'windowX',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowXGreaterThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'windowX',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowXLessThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'windowX',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowXBetween(
+    double? lower,
+    double? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'windowX',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowYIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'windowY'),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowYIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'windowY'),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowYEqualTo(double? value, {double epsilon = Query.epsilon}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'windowY',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowYGreaterThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'windowY',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowYLessThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'windowY',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  windowYBetween(
+    double? lower,
+    double? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'windowY',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
 }
 
 extension IsarAppSettingsQueryObject
@@ -785,6 +1498,34 @@ extension IsarAppSettingsQuerySortBy
   sortByAudioPresetDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'audioPreset', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByAutoPlayNextInSeries() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'autoPlayNextInSeries', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByAutoPlayNextInSeriesDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'autoPlayNextInSeries', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByDailyGoalMinutes() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'dailyGoalMinutes', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByDailyGoalMinutesDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'dailyGoalMinutes', Sort.desc);
     });
   }
 
@@ -845,6 +1586,34 @@ extension IsarAppSettingsQuerySortBy
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortBySkipBackwardSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skipBackwardSeconds', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortBySkipBackwardSecondsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skipBackwardSeconds', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortBySkipForwardSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skipForwardSeconds', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortBySkipForwardSecondsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skipForwardSeconds', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
   sortBySkipSilence() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'skipSilence', Sort.asc);
@@ -859,6 +1628,34 @@ extension IsarAppSettingsQuerySortBy
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortBySmartRewindEnabled() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'smartRewindEnabled', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortBySmartRewindEnabledDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'smartRewindEnabled', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortBySmartRewindSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'smartRewindSeconds', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortBySmartRewindSecondsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'smartRewindSeconds', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
   sortByThemeMode() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'themeMode', Sort.asc);
@@ -869,6 +1666,74 @@ extension IsarAppSettingsQuerySortBy
   sortByThemeModeDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'themeMode', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByWindowHeight() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowHeight', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByWindowHeightDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowHeight', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByWindowMaximized() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowMaximized', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByWindowMaximizedDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowMaximized', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByWindowWidth() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowWidth', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByWindowWidthDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowWidth', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy> sortByWindowX() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowX', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByWindowXDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowX', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy> sortByWindowY() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowY', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByWindowYDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowY', Sort.desc);
     });
   }
 }
@@ -886,6 +1751,34 @@ extension IsarAppSettingsQuerySortThenBy
   thenByAudioPresetDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'audioPreset', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByAutoPlayNextInSeries() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'autoPlayNextInSeries', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByAutoPlayNextInSeriesDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'autoPlayNextInSeries', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByDailyGoalMinutes() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'dailyGoalMinutes', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByDailyGoalMinutesDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'dailyGoalMinutes', Sort.desc);
     });
   }
 
@@ -958,6 +1851,34 @@ extension IsarAppSettingsQuerySortThenBy
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenBySkipBackwardSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skipBackwardSeconds', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenBySkipBackwardSecondsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skipBackwardSeconds', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenBySkipForwardSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skipForwardSeconds', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenBySkipForwardSecondsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skipForwardSeconds', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
   thenBySkipSilence() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'skipSilence', Sort.asc);
@@ -968,6 +1889,34 @@ extension IsarAppSettingsQuerySortThenBy
   thenBySkipSilenceDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'skipSilence', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenBySmartRewindEnabled() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'smartRewindEnabled', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenBySmartRewindEnabledDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'smartRewindEnabled', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenBySmartRewindSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'smartRewindSeconds', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenBySmartRewindSecondsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'smartRewindSeconds', Sort.desc);
     });
   }
 
@@ -984,6 +1933,74 @@ extension IsarAppSettingsQuerySortThenBy
       return query.addSortBy(r'themeMode', Sort.desc);
     });
   }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByWindowHeight() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowHeight', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByWindowHeightDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowHeight', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByWindowMaximized() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowMaximized', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByWindowMaximizedDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowMaximized', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByWindowWidth() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowWidth', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByWindowWidthDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowWidth', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy> thenByWindowX() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowX', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByWindowXDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowX', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy> thenByWindowY() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowY', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByWindowYDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'windowY', Sort.desc);
+    });
+  }
 }
 
 extension IsarAppSettingsQueryWhereDistinct
@@ -992,6 +2009,20 @@ extension IsarAppSettingsQueryWhereDistinct
   distinctByAudioPreset() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'audioPreset');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByAutoPlayNextInSeries() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'autoPlayNextInSeries');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByDailyGoalMinutes() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'dailyGoalMinutes');
     });
   }
 
@@ -1031,6 +2062,20 @@ extension IsarAppSettingsQueryWhereDistinct
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctBySkipBackwardSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'skipBackwardSeconds');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctBySkipForwardSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'skipForwardSeconds');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
   distinctBySkipSilence() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'skipSilence');
@@ -1038,9 +2083,58 @@ extension IsarAppSettingsQueryWhereDistinct
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctBySmartRewindEnabled() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'smartRewindEnabled');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctBySmartRewindSeconds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'smartRewindSeconds');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
   distinctByThemeMode() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'themeMode');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByWindowHeight() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'windowHeight');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByWindowMaximized() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'windowMaximized');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByWindowWidth() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'windowWidth');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByWindowX() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'windowX');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByWindowY() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'windowY');
     });
   }
 }
@@ -1057,6 +2151,20 @@ extension IsarAppSettingsQueryProperty
   audioPresetProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'audioPreset');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, bool, QQueryOperations>
+  autoPlayNextInSeriesProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'autoPlayNextInSeries');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, int, QQueryOperations>
+  dailyGoalMinutesProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'dailyGoalMinutes');
     });
   }
 
@@ -1094,9 +2202,37 @@ extension IsarAppSettingsQueryProperty
     });
   }
 
+  QueryBuilder<IsarAppSettings, int, QQueryOperations>
+  skipBackwardSecondsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'skipBackwardSeconds');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, int, QQueryOperations>
+  skipForwardSecondsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'skipForwardSeconds');
+    });
+  }
+
   QueryBuilder<IsarAppSettings, bool, QQueryOperations> skipSilenceProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'skipSilence');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, bool, QQueryOperations>
+  smartRewindEnabledProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'smartRewindEnabled');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, int, QQueryOperations>
+  smartRewindSecondsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'smartRewindSeconds');
     });
   }
 
@@ -1104,6 +2240,39 @@ extension IsarAppSettingsQueryProperty
   themeModeProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'themeMode');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, double?, QQueryOperations>
+  windowHeightProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'windowHeight');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, bool, QQueryOperations>
+  windowMaximizedProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'windowMaximized');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, double?, QQueryOperations>
+  windowWidthProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'windowWidth');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, double?, QQueryOperations> windowXProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'windowX');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, double?, QQueryOperations> windowYProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'windowY');
     });
   }
 }
@@ -1148,7 +2317,7 @@ final class AppSettingsNotifierProvider
 }
 
 String _$appSettingsNotifierHash() =>
-    r'8f205d09e71adcf8a00cb3c31f25d894239ab833';
+    r'3ed6f9d8d23fff4cbd54c56ab8dee3820743bc39';
 
 abstract class _$AppSettingsNotifier extends $Notifier<AppSettings> {
   AppSettings build();

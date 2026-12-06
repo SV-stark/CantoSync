@@ -12,4 +12,7 @@ class AppConstants {
 
   // Book completion threshold (95% considered complete)
   static const double bookCompletionThreshold = 0.95;
+
+  // Bottom padding reserved when the floating MiniPlayer is visible
+  static const double miniPlayerClearance = 100.0;
 }

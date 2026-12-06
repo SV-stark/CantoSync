@@ -68,10 +68,7 @@ class _PulsingPlayButtonState extends State<PulsingPlayButton>
         child: AnimatedBuilder(
           animation: _pulseAnimation,
           builder: (context, child) {
-            return Transform.scale(
-              scale: _pulseAnimation.value,
-              child: child,
-            );
+            return Transform.scale(scale: _pulseAnimation.value, child: child);
           },
           child: RepaintBoundary(child: _buildButton(context)),
         ),

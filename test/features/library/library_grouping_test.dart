@@ -12,7 +12,10 @@ void main() {
       final book = Book(
         path: 'D:/Audiobooks/AlbumFolder',
         isDirectory: true,
-        audioFiles: ['D:/Audiobooks/AlbumFolder/01.m4b', 'D:/Audiobooks/AlbumFolder/02.m4b'],
+        audioFiles: [
+          'D:/Audiobooks/AlbumFolder/01.m4b',
+          'D:/Audiobooks/AlbumFolder/02.m4b',
+        ],
       );
       expect(book.fileExtension, 'm4b');
     });
@@ -43,10 +46,10 @@ void main() {
 
       expect(list.map((b) => b.title).toList(), [
         'Alpha Prequel', // index 1
-        'Beta Mid',      // index 2
-        'Zeta Final',    // index 3
-        'No Index A',    // title sort
-        'No Index B',    // title sort
+        'Beta Mid', // index 2
+        'Zeta Final', // index 3
+        'No Index A', // title sort
+        'No Index B', // title sort
       ]);
     });
   });

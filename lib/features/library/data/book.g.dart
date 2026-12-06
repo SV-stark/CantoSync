@@ -96,13 +96,23 @@ const BookSchema = CollectionSchema(
       name: r'positionSeconds',
       type: IsarType.double,
     ),
-    r'series': PropertySchema(id: 17, name: r'series', type: IsarType.string),
-    r'seriesIndex': PropertySchema(
+    r'preferredPresetIndex': PropertySchema(
+      id: 17,
+      name: r'preferredPresetIndex',
+      type: IsarType.long,
+    ),
+    r'preferredSpeed': PropertySchema(
       id: 18,
+      name: r'preferredSpeed',
+      type: IsarType.double,
+    ),
+    r'series': PropertySchema(id: 19, name: r'series', type: IsarType.string),
+    r'seriesIndex': PropertySchema(
+      id: 20,
       name: r'seriesIndex',
       type: IsarType.long,
     ),
-    r'title': PropertySchema(id: 19, name: r'title', type: IsarType.string),
+    r'title': PropertySchema(id: 21, name: r'title', type: IsarType.string),
   },
 
   estimateSize: _bookEstimateSize,
@@ -357,9 +367,11 @@ void _bookSerialize(
   writer.writeString(offsets[14], object.narrator);
   writer.writeString(offsets[15], object.path);
   writer.writeDouble(offsets[16], object.positionSeconds);
-  writer.writeString(offsets[17], object.series);
-  writer.writeLong(offsets[18], object.seriesIndex);
-  writer.writeString(offsets[19], object.title);
+  writer.writeLong(offsets[17], object.preferredPresetIndex);
+  writer.writeDouble(offsets[18], object.preferredSpeed);
+  writer.writeString(offsets[19], object.series);
+  writer.writeLong(offsets[20], object.seriesIndex);
+  writer.writeString(offsets[21], object.title);
 }
 
 Book _bookDeserialize(
@@ -400,9 +412,11 @@ Book _bookDeserialize(
     narrator: reader.readStringOrNull(offsets[14]),
     path: reader.readStringOrNull(offsets[15]),
     positionSeconds: reader.readDoubleOrNull(offsets[16]),
-    series: reader.readStringOrNull(offsets[17]),
-    seriesIndex: reader.readLongOrNull(offsets[18]),
-    title: reader.readStringOrNull(offsets[19]),
+    preferredPresetIndex: reader.readLongOrNull(offsets[17]),
+    preferredSpeed: reader.readDoubleOrNull(offsets[18]),
+    series: reader.readStringOrNull(offsets[19]),
+    seriesIndex: reader.readLongOrNull(offsets[20]),
+    title: reader.readStringOrNull(offsets[21]),
   );
   object.id = id;
   return object;
@@ -468,10 +482,14 @@ P _bookDeserializeProp<P>(
     case 16:
       return (reader.readDoubleOrNull(offset)) as P;
     case 17:
-      return (reader.readStringOrNull(offset)) as P;
-    case 18:
       return (reader.readLongOrNull(offset)) as P;
+    case 18:
+      return (reader.readDoubleOrNull(offset)) as P;
     case 19:
+      return (reader.readStringOrNull(offset)) as P;
+    case 20:
+      return (reader.readLongOrNull(offset)) as P;
+    case 21:
       return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -3225,6 +3243,173 @@ extension BookQueryFilter on QueryBuilder<Book, Book, QFilterCondition> {
     });
   }
 
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredPresetIndexIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'preferredPresetIndex'),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition>
+  preferredPresetIndexIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'preferredPresetIndex'),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredPresetIndexEqualTo(
+    int? value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'preferredPresetIndex',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition>
+  preferredPresetIndexGreaterThan(int? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'preferredPresetIndex',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredPresetIndexLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'preferredPresetIndex',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredPresetIndexBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'preferredPresetIndex',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredSpeedIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'preferredSpeed'),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredSpeedIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'preferredSpeed'),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredSpeedEqualTo(
+    double? value, {
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'preferredSpeed',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredSpeedGreaterThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'preferredSpeed',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredSpeedLessThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'preferredSpeed',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterFilterCondition> preferredSpeedBetween(
+    double? lower,
+    double? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'preferredSpeed',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
   QueryBuilder<Book, Book, QAfterFilterCondition> seriesIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -3798,6 +3983,30 @@ extension BookQuerySortBy on QueryBuilder<Book, Book, QSortBy> {
     });
   }
 
+  QueryBuilder<Book, Book, QAfterSortBy> sortByPreferredPresetIndex() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'preferredPresetIndex', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterSortBy> sortByPreferredPresetIndexDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'preferredPresetIndex', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterSortBy> sortByPreferredSpeed() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'preferredSpeed', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterSortBy> sortByPreferredSpeedDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'preferredSpeed', Sort.desc);
+    });
+  }
+
   QueryBuilder<Book, Book, QAfterSortBy> sortBySeries() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'series', Sort.asc);
@@ -3992,6 +4201,30 @@ extension BookQuerySortThenBy on QueryBuilder<Book, Book, QSortThenBy> {
     });
   }
 
+  QueryBuilder<Book, Book, QAfterSortBy> thenByPreferredPresetIndex() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'preferredPresetIndex', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterSortBy> thenByPreferredPresetIndexDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'preferredPresetIndex', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterSortBy> thenByPreferredSpeed() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'preferredSpeed', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Book, Book, QAfterSortBy> thenByPreferredSpeedDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'preferredSpeed', Sort.desc);
+    });
+  }
+
   QueryBuilder<Book, Book, QAfterSortBy> thenBySeries() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'series', Sort.asc);
@@ -4131,6 +4364,18 @@ extension BookQueryWhereDistinct on QueryBuilder<Book, Book, QDistinct> {
     });
   }
 
+  QueryBuilder<Book, Book, QDistinct> distinctByPreferredPresetIndex() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'preferredPresetIndex');
+    });
+  }
+
+  QueryBuilder<Book, Book, QDistinct> distinctByPreferredSpeed() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'preferredSpeed');
+    });
+  }
+
   QueryBuilder<Book, Book, QDistinct> distinctBySeries({
     bool caseSensitive = true,
   }) {
@@ -4265,6 +4510,18 @@ extension BookQueryProperty on QueryBuilder<Book, Book, QQueryProperty> {
     });
   }
 
+  QueryBuilder<Book, int?, QQueryOperations> preferredPresetIndexProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'preferredPresetIndex');
+    });
+  }
+
+  QueryBuilder<Book, double?, QQueryOperations> preferredSpeedProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'preferredSpeed');
+    });
+  }
+
   QueryBuilder<Book, String?, QQueryOperations> seriesProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'series');
@@ -4301,8 +4558,9 @@ const BookmarkSchema = Schema(
       type: IsarType.dateTime,
     ),
     r'label': PropertySchema(id: 1, name: r'label', type: IsarType.string),
+    r'note': PropertySchema(id: 2, name: r'note', type: IsarType.string),
     r'timestampSeconds': PropertySchema(
-      id: 2,
+      id: 3,
       name: r'timestampSeconds',
       type: IsarType.double,
     ),
@@ -4326,6 +4584,12 @@ int _bookmarkEstimateSize(
       bytesCount += 3 + value.length * 3;
     }
   }
+  {
+    final value = object.note;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -4337,7 +4601,8 @@ void _bookmarkSerialize(
 ) {
   writer.writeDateTime(offsets[0], object.createdAt);
   writer.writeString(offsets[1], object.label);
-  writer.writeDouble(offsets[2], object.timestampSeconds);
+  writer.writeString(offsets[2], object.note);
+  writer.writeDouble(offsets[3], object.timestampSeconds);
 }
 
 Bookmark _bookmarkDeserialize(
@@ -4349,7 +4614,8 @@ Bookmark _bookmarkDeserialize(
   final object = Bookmark(
     createdAt: reader.readDateTimeOrNull(offsets[0]),
     label: reader.readStringOrNull(offsets[1]),
-    timestampSeconds: reader.readDoubleOrNull(offsets[2]),
+    note: reader.readStringOrNull(offsets[2]),
+    timestampSeconds: reader.readDoubleOrNull(offsets[3]),
   );
   return object;
 }
@@ -4366,6 +4632,8 @@ P _bookmarkDeserializeProp<P>(
     case 1:
       return (reader.readStringOrNull(offset)) as P;
     case 2:
+      return (reader.readStringOrNull(offset)) as P;
+    case 3:
       return (reader.readDoubleOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -4607,6 +4875,168 @@ extension BookmarkQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
         FilterCondition.greaterThan(property: r'label', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'note'),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'note'),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'note',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'note',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'note',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'note',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'note',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'note',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteContains(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'note',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteMatches(
+    String pattern, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'note',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'note', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<Bookmark, Bookmark, QAfterFilterCondition> noteIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'note', value: ''),
       );
     });
   }

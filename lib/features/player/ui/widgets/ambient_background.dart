@@ -53,8 +53,7 @@ class AmbientBackground extends StatelessWidget {
               cacheWidth: _decodeWidth,
               filterQuality: FilterQuality.low,
               gaplessPlayback: true,
-              errorBuilder: (_, _, _) =>
-                  const ColoredBox(color: Colors.black),
+              errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black),
             ),
           ),
 

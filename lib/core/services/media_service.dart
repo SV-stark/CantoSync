@@ -144,9 +144,6 @@ class MediaService {
 
   Future<void> open(
     Object mediaSource, {
-    String? title,
-    String? artist,
-    String? album,
     bool autoPlay = true,
     List<Chapter>? chapters,
     Duration? totalDuration,
@@ -180,7 +177,9 @@ class MediaService {
       await _p.open(playlist, play: autoPlay);
     }
 
-    if (chapters == null && !_isDisposed && generation == _chapterFetchGeneration) {
+    if (chapters == null &&
+        !_isDisposed &&
+        generation == _chapterFetchGeneration) {
       unawaited(
         getChapters(generation: generation).then((c) {
           // Only publish if this is still the book we were asked about, and
@@ -309,7 +308,8 @@ class MediaService {
     // concurrent call report "no chapters" and wipe a good chapter list.
     final targetGeneration = generation ?? _chapterFetchGeneration;
     final inFlight = _chapterFetchFuture;
-    if (inFlight != null && _chapterFetchInFlightGeneration == targetGeneration) {
+    if (inFlight != null &&
+        _chapterFetchInFlightGeneration == targetGeneration) {
       return inFlight;
     }
 
@@ -383,11 +383,7 @@ class MediaService {
         await Future.delayed(const Duration(milliseconds: 150));
       }
     } catch (e, stack) {
-      logger.e(
-        'Error fetching/parsing chapters',
-        error: e,
-        stackTrace: stack,
-      );
+      logger.e('Error fetching/parsing chapters', error: e, stackTrace: stack);
     }
     return [];
   }
@@ -455,6 +451,11 @@ class MediaService {
 
   Future<void> previousChapter() async {
     if (_p.state.playlist.medias.length > 1) {
+      final positionSeconds = _p.state.position.inMilliseconds / 1000.0;
+      if (positionSeconds > chapterRestartThresholdSeconds) {
+        await seek(Duration.zero);
+        return;
+      }
       await _p.previous();
       return;
     }
@@ -470,8 +471,7 @@ class MediaService {
         final chapterIndex = currentChapterIndex(chapters, position);
         final chapter = chapters[chapterIndex];
         final intoChapter = position - chapter.startTime;
-        if (chapterIndex > 0 &&
-            intoChapter > chapterRestartThresholdSeconds) {
+        if (chapterIndex > 0 && intoChapter > chapterRestartThresholdSeconds) {
           await seek(
             Duration(milliseconds: (chapter.startTime * 1000).toInt()),
           );
@@ -557,13 +557,7 @@ List<Chapter> parseMpvChapters(dynamic jsonResult, Duration fallbackDuration) {
 
     final title = e['title']?.toString() ?? 'Chapter ${j + 1}';
 
-    chapters.add(
-      Chapter(
-        title: title,
-        startTime: startTime,
-        endTime: endTime,
-      ),
-    );
+    chapters.add(Chapter(title: title, startTime: startTime, endTime: endTime));
   }
   return chapters;
 }

@@ -17,28 +17,50 @@ void main() {
       }
     });
 
-    test('recognizes all supported audio extensions including .opus (H5 regression guard)', () async {
-      final supportedExtensions = ['.mp3', '.m4b', '.m4a', '.flac', '.ogg', '.wav', '.opus'];
-      final createdFiles = <String>[];
+    test(
+      'recognizes all supported audio extensions including .opus (H5 regression guard)',
+      () async {
+        final supportedExtensions = [
+          '.mp3',
+          '.m4b',
+          '.m4a',
+          '.flac',
+          '.ogg',
+          '.wav',
+          '.opus',
+        ];
+        final createdFiles = <String>[];
 
-      for (final ext in supportedExtensions) {
-        final f = File(p.join(tempDir.path, 'track$ext'));
-        await f.writeAsString('audio data');
-        createdFiles.add(f.path);
-      }
+        for (final ext in supportedExtensions) {
+          final f = File(p.join(tempDir.path, 'track$ext'));
+          await f.writeAsString('audio data');
+          createdFiles.add(f.path);
+        }
 
-      final groups = await performFileScan(tempDir.path);
+        final groups = await performFileScan(tempDir.path);
 
-      expect(groups.length, 1);
-      final found = groups[tempDir.path] ?? [];
-      expect(found.length, supportedExtensions.length);
-      for (final fPath in createdFiles) {
-        expect(found.contains(fPath), isTrue, reason: 'Expected to find $fPath');
-      }
-    });
+        expect(groups.length, 1);
+        final found = groups[tempDir.path] ?? [];
+        expect(found.length, supportedExtensions.length);
+        for (final fPath in createdFiles) {
+          expect(
+            found.contains(fPath),
+            isTrue,
+            reason: 'Expected to find $fPath',
+          );
+        }
+      },
+    );
 
     test('ignores non-audio and unknown extensions', () async {
-      final ignoredFiles = ['cover.jpg', 'notes.txt', 'info.nfo', 'track.exe', 'data.bin', 'thumb.png'];
+      final ignoredFiles = [
+        'cover.jpg',
+        'notes.txt',
+        'info.nfo',
+        'track.exe',
+        'data.bin',
+        'thumb.png',
+      ];
       for (final name in ignoredFiles) {
         await File(p.join(tempDir.path, name)).writeAsString('dummy');
       }
@@ -54,16 +76,19 @@ void main() {
       expect(found.first, validAudio.path);
     });
 
-    test('single dropped FILE path branch returns group with parent dir and file', () async {
-      final singleAudio = File(p.join(tempDir.path, 'single_audio.m4b'));
-      await singleAudio.writeAsString('m4b content');
+    test(
+      'single dropped FILE path branch returns group with parent dir and file',
+      () async {
+        final singleAudio = File(p.join(tempDir.path, 'single_audio.m4b'));
+        await singleAudio.writeAsString('m4b content');
 
-      final groups = await performFileScan(singleAudio.path);
+        final groups = await performFileScan(singleAudio.path);
 
-      expect(groups.length, 1);
-      expect(groups.containsKey(tempDir.path), isTrue);
-      expect(groups[tempDir.path], [singleAudio.path]);
-    });
+        expect(groups.length, 1);
+        expect(groups.containsKey(tempDir.path), isTrue);
+        expect(groups[tempDir.path], [singleAudio.path]);
+      },
+    );
 
     test('single dropped non-audio file returns empty map', () async {
       final textFile = File(p.join(tempDir.path, 'readme.txt'));
@@ -93,7 +118,10 @@ void main() {
       expect(groups.containsKey(book2Dir.path), isTrue);
 
       expect(groups[book1Dir.path]!.length, 2);
-      expect(groups[book1Dir.path], containsAll([b1Track1.path, b1Track2.path]));
+      expect(
+        groups[book1Dir.path],
+        containsAll([b1Track1.path, b1Track2.path]),
+      );
 
       expect(groups[book2Dir.path]!.length, 1);
       expect(groups[book2Dir.path], contains(b2Track1.path));

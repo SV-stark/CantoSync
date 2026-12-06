@@ -48,7 +48,7 @@ final class LibraryServiceProvider
   }
 }
 
-String _$libraryServiceHash() => r'36aac050924d19c9471e679e4572c1084c72e6a7';
+String _$libraryServiceHash() => r'520d8a953f94af6bbe68722b303eb101d70e13b0';
 
 @ProviderFor(LibrarySearchQuery)
 final librarySearchQueryProvider = LibrarySearchQueryProvider._();
@@ -209,13 +209,119 @@ abstract class _$LibraryCollectionFilter extends $Notifier<String?> {
   }
 }
 
-/// Returns a stream of books filtered by search query and collection.
+@ProviderFor(LibrarySortMode)
+final librarySortModeProvider = LibrarySortModeProvider._();
+
+final class LibrarySortModeProvider
+    extends $NotifierProvider<LibrarySortMode, LibrarySortOption> {
+  LibrarySortModeProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'librarySortModeProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$librarySortModeHash();
+
+  @$internal
+  @override
+  LibrarySortMode create() => LibrarySortMode();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LibrarySortOption value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LibrarySortOption>(value),
+    );
+  }
+}
+
+String _$librarySortModeHash() => r'077a22288e9f4dc91f388e0e85ec681ef0d2fca4';
+
+abstract class _$LibrarySortMode extends $Notifier<LibrarySortOption> {
+  LibrarySortOption build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<LibrarySortOption, LibrarySortOption>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<LibrarySortOption, LibrarySortOption>,
+              LibrarySortOption,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(LibraryStatusFilterMode)
+final libraryStatusFilterModeProvider = LibraryStatusFilterModeProvider._();
+
+final class LibraryStatusFilterModeProvider
+    extends $NotifierProvider<LibraryStatusFilterMode, LibraryStatusFilter> {
+  LibraryStatusFilterModeProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'libraryStatusFilterModeProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$libraryStatusFilterModeHash();
+
+  @$internal
+  @override
+  LibraryStatusFilterMode create() => LibraryStatusFilterMode();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LibraryStatusFilter value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LibraryStatusFilter>(value),
+    );
+  }
+}
+
+String _$libraryStatusFilterModeHash() =>
+    r'4c6dde01cb55aed2d8de0dceddd075bb9c29c22e';
+
+abstract class _$LibraryStatusFilterMode
+    extends $Notifier<LibraryStatusFilter> {
+  LibraryStatusFilter build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<LibraryStatusFilter, LibraryStatusFilter>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<LibraryStatusFilter, LibraryStatusFilter>,
+              LibraryStatusFilter,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// Returns a stream of books filtered by search query, collection, status, and sort.
 /// Note: Riverpod automatically wraps this Stream in an [AsyncValue].
 
 @ProviderFor(libraryBooks)
 final libraryBooksProvider = LibraryBooksProvider._();
 
-/// Returns a stream of books filtered by search query and collection.
+/// Returns a stream of books filtered by search query, collection, status, and sort.
 /// Note: Riverpod automatically wraps this Stream in an [AsyncValue].
 
 final class LibraryBooksProvider
@@ -226,7 +332,7 @@ final class LibraryBooksProvider
           Stream<List<Book>>
         >
     with $FutureModifier<List<Book>>, $StreamProvider<List<Book>> {
-  /// Returns a stream of books filtered by search query and collection.
+  /// Returns a stream of books filtered by search query, collection, status, and sort.
   /// Note: Riverpod automatically wraps this Stream in an [AsyncValue].
   LibraryBooksProvider._()
     : super(
@@ -253,7 +359,7 @@ final class LibraryBooksProvider
   }
 }
 
-String _$libraryBooksHash() => r'bcdb617a4a3b2eb8e492120f01372ed95c5da405';
+String _$libraryBooksHash() => r'013b8c0588d806f63190dcb05a9264a953710d94';
 
 @ProviderFor(libraryRecentBooks)
 final libraryRecentBooksProvider = LibraryRecentBooksProvider._();
@@ -336,6 +442,48 @@ final class LibraryCollectionsProvider
 
 String _$libraryCollectionsHash() =>
     r'6bcd95789e12a9dd9ef71fc02638db6abdfa783e';
+
+@ProviderFor(libraryCollectionCounts)
+final libraryCollectionCountsProvider = LibraryCollectionCountsProvider._();
+
+final class LibraryCollectionCountsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<({Map<String, int> counts, int total})>,
+          ({Map<String, int> counts, int total}),
+          Stream<({Map<String, int> counts, int total})>
+        >
+    with
+        $FutureModifier<({Map<String, int> counts, int total})>,
+        $StreamProvider<({Map<String, int> counts, int total})> {
+  LibraryCollectionCountsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'libraryCollectionCountsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$libraryCollectionCountsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<({Map<String, int> counts, int total})> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<({Map<String, int> counts, int total})> create(Ref ref) {
+    return libraryCollectionCounts(ref);
+  }
+}
+
+String _$libraryCollectionCountsHash() =>
+    r'22c0619ef8e498c5cd2c7cd2ff45dbb4895d8155';
 
 @ProviderFor(libraryGroupedBooks)
 final libraryGroupedBooksProvider = LibraryGroupedBooksProvider._();

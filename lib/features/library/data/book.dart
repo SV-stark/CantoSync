@@ -24,6 +24,8 @@ class Book {
     this.filesMetadata,
     this.collections,
     this.internalChapters,
+    this.preferredSpeed,
+    this.preferredPresetIndex,
   }) {
     bookmarks ??= [];
     audioFiles ??= [];
@@ -68,6 +70,8 @@ class Book {
 
   List<String>? collections;
   List<ChapterMetadata>? internalChapters;
+  double? preferredSpeed;
+  int? preferredPresetIndex;
 
   String get fileExtension {
     if (audioFiles != null && audioFiles!.isNotEmpty) {
@@ -89,7 +93,7 @@ class Book {
 
 @embedded
 class Bookmark {
-  Bookmark({this.label, this.timestampSeconds, this.createdAt}) {
+  Bookmark({this.label, this.timestampSeconds, this.createdAt, this.note}) {
     label ??= '';
     timestampSeconds ??= 0;
     createdAt ??= DateTime.now();
@@ -97,6 +101,7 @@ class Bookmark {
   String? label;
   double? timestampSeconds;
   DateTime? createdAt;
+  String? note;
 }
 
 @embedded

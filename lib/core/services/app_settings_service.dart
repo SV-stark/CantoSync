@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:isar_community/isar.dart';
@@ -44,6 +45,17 @@ abstract class AppSettings with _$AppSettings {
     @Default(PlayerThemeMode.standard) PlayerThemeMode playerThemeMode,
     @Default(true) bool showWaveform,
     @Default(true) bool showCoverReflection,
+    @Default(15) int skipBackwardSeconds,
+    @Default(30) int skipForwardSeconds,
+    @Default(true) bool smartRewindEnabled,
+    @Default(5) int smartRewindSeconds,
+    @Default(false) bool autoPlayNextInSeries,
+    @Default(30) int dailyGoalMinutes,
+    double? windowWidth,
+    double? windowHeight,
+    double? windowX,
+    double? windowY,
+    @Default(false) bool windowMaximized,
   }) = _AppSettings;
 }
 
@@ -73,29 +85,26 @@ class IsarAppSettings {
 
   bool showWaveform = true;
   bool showCoverReflection = true;
+  int skipBackwardSeconds = 15;
+  int skipForwardSeconds = 30;
+  bool smartRewindEnabled = true;
+  int smartRewindSeconds = 5;
+  bool autoPlayNextInSeries = false;
+  int dailyGoalMinutes = 30;
+  double? windowWidth;
+  double? windowHeight;
+  double? windowX;
+  double? windowY;
+  bool windowMaximized = false;
 }
 
 @riverpod
 class AppSettingsNotifier extends _$AppSettingsNotifier {
   late Isar _isar;
-  bool _loaded = false;
 
   @override
   AppSettings build() {
     _isar = ref.watch(isarProvider);
-
-    // A synchronous read plus write runs during build() and on the UI thread
-    // during first paint. Do it once, lazily, on the notifier's first use.
-    if (!_loaded) {
-      _loaded = true;
-      final isarSettings = _isar.isarAppSettings.getSync(kSettingsId);
-      if (isarSettings == null) {
-        _isar.writeTxnSync(() {
-          _isar.isarAppSettings.putSync(IsarAppSettings());
-        });
-      }
-    }
-
     final isarSettings = _isar.isarAppSettings.getSync(kSettingsId);
     if (isarSettings == null) {
       return const AppSettings();
@@ -110,16 +119,29 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
       playerThemeMode: isarSettings.playerThemeMode,
       showWaveform: isarSettings.showWaveform,
       showCoverReflection: isarSettings.showCoverReflection,
+      skipBackwardSeconds: isarSettings.skipBackwardSeconds,
+      skipForwardSeconds: isarSettings.skipForwardSeconds,
+      smartRewindEnabled: isarSettings.smartRewindEnabled,
+      smartRewindSeconds: isarSettings.smartRewindSeconds,
+      autoPlayNextInSeries: isarSettings.autoPlayNextInSeries,
+      dailyGoalMinutes: isarSettings.dailyGoalMinutes,
+      windowWidth: isarSettings.windowWidth,
+      windowHeight: isarSettings.windowHeight,
+      windowX: isarSettings.windowX,
+      windowY: isarSettings.windowY,
+      windowMaximized: isarSettings.windowMaximized,
     );
   }
 
   void _updateIsar(void Function(IsarAppSettings) update) {
-    _isar.writeTxnSync(() {
-      final settings =
-          _isar.isarAppSettings.getSync(kSettingsId) ?? IsarAppSettings();
-      update(settings);
-      _isar.isarAppSettings.putSync(settings);
-    });
+    unawaited(
+      _isar.writeTxn(() async {
+        final settings =
+            await _isar.isarAppSettings.get(kSettingsId) ?? IsarAppSettings();
+        update(settings);
+        await _isar.isarAppSettings.put(settings);
+      }),
+    );
   }
 
   void setThemeMode(ThemeMode mode) {
@@ -174,5 +196,62 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
   void setShowCoverReflection(bool enabled) {
     state = state.copyWith(showCoverReflection: enabled);
     _updateIsar((s) => s.showCoverReflection = enabled);
+  }
+
+  void setSkipBackwardSeconds(int seconds) {
+    final clamped = seconds.clamp(5, 120);
+    state = state.copyWith(skipBackwardSeconds: clamped);
+    _updateIsar((s) => s.skipBackwardSeconds = clamped);
+  }
+
+  void setSkipForwardSeconds(int seconds) {
+    final clamped = seconds.clamp(5, 120);
+    state = state.copyWith(skipForwardSeconds: clamped);
+    _updateIsar((s) => s.skipForwardSeconds = clamped);
+  }
+
+  void setSmartRewindEnabled(bool enabled) {
+    state = state.copyWith(smartRewindEnabled: enabled);
+    _updateIsar((s) => s.smartRewindEnabled = enabled);
+  }
+
+  void setSmartRewindSeconds(int seconds) {
+    final clamped = seconds.clamp(1, 30);
+    state = state.copyWith(smartRewindSeconds: clamped);
+    _updateIsar((s) => s.smartRewindSeconds = clamped);
+  }
+
+  void setAutoPlayNextInSeries(bool enabled) {
+    state = state.copyWith(autoPlayNextInSeries: enabled);
+    _updateIsar((s) => s.autoPlayNextInSeries = enabled);
+  }
+
+  void setDailyGoalMinutes(int minutes) {
+    final clamped = minutes.clamp(5, 480);
+    state = state.copyWith(dailyGoalMinutes: clamped);
+    _updateIsar((s) => s.dailyGoalMinutes = clamped);
+  }
+
+  void setWindowBounds({
+    double? width,
+    double? height,
+    double? x,
+    double? y,
+    bool? maximized,
+  }) {
+    state = state.copyWith(
+      windowWidth: width ?? state.windowWidth,
+      windowHeight: height ?? state.windowHeight,
+      windowX: x ?? state.windowX,
+      windowY: y ?? state.windowY,
+      windowMaximized: maximized ?? state.windowMaximized,
+    );
+    _updateIsar((s) {
+      if (width != null) s.windowWidth = width;
+      if (height != null) s.windowHeight = height;
+      if (x != null) s.windowX = x;
+      if (y != null) s.windowY = y;
+      if (maximized != null) s.windowMaximized = maximized;
+    });
   }
 }

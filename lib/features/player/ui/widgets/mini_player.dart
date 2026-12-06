@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:canto_sync/core/services/app_settings_service.dart';
 import 'package:canto_sync/core/services/media_service.dart';
+import 'package:canto_sync/core/services/sleep_timer_service.dart';
 import 'package:canto_sync/core/services/playback_sync_service.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
 import 'package:canto_sync/features/player/ui/player_screen.dart';
@@ -17,6 +19,7 @@ class MiniPlayer extends ConsumerStatefulWidget {
 
 class _MiniPlayerState extends ConsumerState<MiniPlayer> {
   bool _isDragging = false;
+  bool _isScrubHovered = false;
   double _dragValue = 0.0;
 
   @override
@@ -30,6 +33,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 
     final progress = ref.watch(playerPlaybackProgressProvider);
     final mediaService = ref.watch(mediaServiceProvider);
+    final settings = ref.watch(appSettingsProvider);
+    final sleepTimer = ref.watch(sleepTimerProvider);
 
     final currentChapter = progress.currentChapter;
     final chapterTitle = currentChapter?.title;
@@ -43,29 +48,26 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
     final sliderMax = (chapterDuration.inMilliseconds > 0)
         ? chapterDuration.inMilliseconds.toDouble()
         : (duration.inMilliseconds > 0
-            ? duration.inMilliseconds.toDouble()
-            : 1.0);
-    final sliderValue = (_isDragging
-            ? _dragValue
-            : chapterPosition.inMilliseconds.toDouble())
-        .clamp(0.0, sliderMax);
+              ? duration.inMilliseconds.toDouble()
+              : 1.0);
+    final sliderValue =
+        (_isDragging ? _dragValue : chapterPosition.inMilliseconds.toDouble())
+            .clamp(0.0, sliderMax);
+
+    final theme = FluentTheme.of(context);
 
     return GestureDetector(
       onTap: widget.onTap,
       child: Container(
-        height: 80,
+        height: 84,
         margin: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: FluentTheme.of(
-            context,
-          ).micaBackgroundColor.withValues(alpha: 0.95),
+          color: theme.micaBackgroundColor.withValues(alpha: 0.95),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: FluentTheme.of(context).resources.dividerStrokeColorDefault,
-          ),
+          border: Border.all(color: theme.resources.dividerStrokeColorDefault),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
+              color: theme.shadowColor.withValues(alpha: 0.14),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -76,49 +78,55 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
           child: Column(
             children: [
               if (sliderMax > 0)
-                SizedBox(
-                  height: 3,
-                  child: Slider(
-                    value: sliderValue,
-                    min: 0,
-                    max: sliderMax,
-                    style: SliderThemeData(
-                      thumbColor: WidgetStateProperty.all(
-                        FluentTheme.of(context).accentColor,
+                MouseRegion(
+                  onEnter: (_) => setState(() => _isScrubHovered = true),
+                  onExit: (_) => setState(() => _isScrubHovered = false),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    height: (_isScrubHovered || _isDragging) ? 14 : 6,
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    alignment: Alignment.center,
+                    child: Slider(
+                      value: sliderValue,
+                      min: 0,
+                      max: sliderMax,
+                      style: SliderThemeData(
+                        thumbRadius: WidgetStateProperty.all(
+                          (_isScrubHovered || _isDragging) ? 5.0 : 0.0,
+                        ),
+                        thumbColor: WidgetStateProperty.all(theme.accentColor),
+                        activeColor: WidgetStateProperty.all(theme.accentColor),
+                        inactiveColor: WidgetStateProperty.all(
+                          theme.resources.controlFillColorSecondary,
+                        ),
                       ),
-                      activeColor: WidgetStateProperty.all(
-                        FluentTheme.of(context).accentColor,
-                      ),
-                      inactiveColor: WidgetStateProperty.all(
-                        Colors.grey.withValues(alpha: 0.3),
-                      ),
+                      onChangeStart: (val) {
+                        setState(() {
+                          _isDragging = true;
+                          _dragValue = val;
+                        });
+                      },
+                      onChanged: (val) {
+                        setState(() => _dragValue = val);
+                      },
+                      onChangeEnd: (val) async {
+                        if (currentChapter != null && !isMultiFile) {
+                          final startMs = (currentChapter.startTime * 1000)
+                              .toInt();
+                          await mediaService.seek(
+                            Duration(milliseconds: startMs + val.toInt()),
+                          );
+                        } else {
+                          await mediaService.seek(
+                            Duration(milliseconds: val.toInt()),
+                          );
+                        }
+                        await Future.delayed(const Duration(milliseconds: 200));
+                        if (mounted) {
+                          setState(() => _isDragging = false);
+                        }
+                      },
                     ),
-                    onChangeStart: (val) {
-                      setState(() {
-                        _isDragging = true;
-                        _dragValue = val;
-                      });
-                    },
-                    onChanged: (val) {
-                      setState(() => _dragValue = val);
-                    },
-                    onChangeEnd: (val) async {
-                      if (currentChapter != null && !isMultiFile) {
-                        final startMs =
-                            (currentChapter.startTime * 1000).toInt();
-                        await mediaService.seek(
-                          Duration(milliseconds: startMs + val.toInt()),
-                        );
-                      } else {
-                        await mediaService.seek(
-                          Duration(milliseconds: val.toInt()),
-                        );
-                      }
-                      await Future.delayed(const Duration(milliseconds: 200));
-                      if (mounted) {
-                        setState(() => _isDragging = false);
-                      }
-                    },
                   ),
                 ),
               Expanded(
@@ -133,21 +141,20 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                         borderRadius: BorderRadius.circular(4),
                         child: AspectRatio(
                           aspectRatio: 1,
-                          child: currentBook.coverPath != null &&
+                          child:
+                              currentBook.coverPath != null &&
                                   currentBook.coverPath!.isNotEmpty
                               ? Image.file(
                                   File(currentBook.coverPath!),
                                   fit: BoxFit.cover,
+                                  cacheWidth: 120,
                                   errorBuilder: (context, error, stackTrace) =>
                                       const Icon(
-                                    FluentIcons.music_note,
-                                    size: 24,
-                                  ),
+                                        FluentIcons.music_note,
+                                        size: 24,
+                                      ),
                                 )
-                              : const Icon(
-                                  FluentIcons.music_note,
-                                  size: 24,
-                                ),
+                              : const Icon(FluentIcons.music_note, size: 24),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -188,26 +195,70 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                                   ).typography.caption?.color,
                                 ),
                               ),
-                            Text(
-                              '${_formatDuration(position)} / ${_formatDuration(duration)}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: FluentTheme.of(
-                                  context,
-                                ).typography.caption?.color,
-                              ),
+                            Row(
+                              children: [
+                                Text(
+                                  '${_formatDuration(position)} / ${_formatDuration(duration)}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: FluentTheme.of(
+                                      context,
+                                    ).typography.caption?.color,
+                                  ),
+                                ),
+                                if (sleepTimer.remainingTime != null ||
+                                    sleepTimer.isEndOfChapter) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme.accentColor.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          FluentIcons.timer,
+                                          size: 10,
+                                          color: theme.accentColor,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          sleepTimer.isEndOfChapter
+                                              ? 'Chapter'
+                                              : '${sleepTimer.remainingTime!.inMinutes}:${(sleepTimer.remainingTime!.inSeconds % 60).toString().padLeft(2, '0')}',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: theme.accentColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(FluentIcons.rewind, size: 18),
-                        onPressed: () => _seekRelative(
-                          mediaService,
-                          position,
-                          duration,
-                          const Duration(seconds: -15),
+                      Tooltip(
+                        message: 'Rewind ${settings.skipBackwardSeconds}s',
+                        child: IconButton(
+                          icon: const Icon(FluentIcons.rewind, size: 18),
+                          onPressed: () => _seekRelative(
+                            mediaService,
+                            position,
+                            duration,
+                            Duration(seconds: -settings.skipBackwardSeconds),
+                          ),
                         ),
                       ),
                       StreamBuilder<bool>(
@@ -215,22 +266,30 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                         initialData: mediaService.isPlaying,
                         builder: (context, snapshot) {
                           final isPlaying = snapshot.data ?? false;
-                          return IconButton(
-                            icon: Icon(
-                              isPlaying ? FluentIcons.pause : FluentIcons.play,
-                              size: 22,
+                          return Tooltip(
+                            message: isPlaying ? 'Pause' : 'Play',
+                            child: IconButton(
+                              icon: Icon(
+                                isPlaying
+                                    ? FluentIcons.pause
+                                    : FluentIcons.play,
+                                size: 22,
+                              ),
+                              onPressed: () => mediaService.playOrPause(),
                             ),
-                            onPressed: () => mediaService.playOrPause(),
                           );
                         },
                       ),
-                      IconButton(
-                        icon: const Icon(FluentIcons.fast_forward, size: 18),
-                        onPressed: () => _seekRelative(
-                          mediaService,
-                          position,
-                          duration,
-                          const Duration(seconds: 15),
+                      Tooltip(
+                        message: 'Forward ${settings.skipForwardSeconds}s',
+                        child: IconButton(
+                          icon: const Icon(FluentIcons.fast_forward, size: 18),
+                          onPressed: () => _seekRelative(
+                            mediaService,
+                            position,
+                            duration,
+                            Duration(seconds: settings.skipForwardSeconds),
+                          ),
                         ),
                       ),
                     ],

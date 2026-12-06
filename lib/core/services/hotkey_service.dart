@@ -179,4 +179,3 @@ HotKeyScope resolveHotKeyScope(
   }
   return HotKeyScope.inapp;
 }
-

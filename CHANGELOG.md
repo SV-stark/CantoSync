@@ -7,6 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Playback & Audio**:
+  - Per-book playback speed and equalizer preset memory (`Book.preferredSpeed`,
+    `Book.preferredPresetIndex`).
+  - Smart rewind on resume after pauses of 5+ minutes, with configurable
+    duration in Settings.
+  - Configurable skip forward/backward intervals applied across Player,
+    Mini-Player, and keyboard shortcuts.
+  - Auto-play next book in series when the current book finishes.
+  - Wired `ShortcutAction.addBookmark` to save a quick bookmark at the current
+    position from any screen.
+  - Multi-line bookmark notes and Markdown export (`exportBookmarksToMarkdown`).
+- **Library & Metadata**:
+  - Sort (`Recently Played`, `Title`, `Author`, `Progress`) and status filter
+    (`All Books`, `In Progress`, `Finished`, `Unstarted`) controls.
+  - Batch selection mode with multi-book actions (Add to Collection, Set
+    Series, Mark Finished, Reset Progress).
+  - Automatic library folder watching (`Directory.watch`) with debounced
+    rescanning.
+  - Online metadata and cover art lookup via Open Library in `MetadataEditor`,
+    plus a local `Change Cover` picker.
+  - Collapsible Collections sidebar with per-collection book counts, now-playing
+    card/tile indicators, drag-and-drop import highlight, and hover quick
+    actions on book cards.
+  - Richer `BookInfoDialog` with clickable Author/Series search links and
+    `Play` / `Edit Metadata` actions.
+- **Player & Mini-Player**:
+  - Toggleable wide-screen Chapters & Bookmarks side panel with chapter search
+    filter and chapter durations.
+  - Dedicated empty-state card with a `Browse Library` action when nothing is
+    loaded.
+  - Speed-adjusted remaining time display in `Total Book Progress`.
+  - Hover-expanding scrub bar and active sleep-timer pill on `MiniPlayer`.
+- **Statistics, Settings & Window Chrome**:
+  - Daily listening goal progress card and time-range filter (`This Week`,
+    `Last 30 Days`, `This Year`, `All Time`) in `StatsScreen`, plus weekly
+    listening pattern chart and `Skeletonizer` loading state.
+  - Full JSON Backup & Restore (`BackupService`) for progress, bookmarks,
+    settings, shortcuts, and stats.
+  - Persistent window size, position, and maximized state across launches.
+  - App icon in the custom `TitleBar` and bottom scroll clearance for the
+    floating `MiniPlayer`.
+
+### Changed & Fixed
+
+- **Dark glass surface for `GlassPlayerCard`** so white player typography and
+  controls remain legible in Light Mode.
+- **Logic & concurrency fixes**: cleared `_currentBook` immediately on
+  `resumeBook()` to prevent stats attribution races; replaced fixed `500ms`
+  resume seek delay with `durationStream` readiness; guarded zero-duration
+  completion checks and premature end-of-chapter sleep timer triggers; rounded
+  keyboard-shortcut speed steps to avoid float drift; matched `previousChapter`
+  3-second restart behaviour on multi-file playlists; cached directory checks
+  and avoided redundant single-file isolate parsing in `LibraryService`;
+  switched `AppSettingsNotifier` writes to async `writeTxn`; and used
+  `DateTime.tryParse` in weekly stats aggregation.
+
+---
+
 Bug-fix pass covering playback synchronization, library scanning, listening
 statistics, keyboard shortcuts, and UI/lifecycle issues. 55 issues were
 reported; 53 were fixed and 2 report claims were retracted as inaccurate.

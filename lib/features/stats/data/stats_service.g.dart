@@ -9,6 +9,59 @@ part of 'stats_service.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 
+@ProviderFor(StatsTimeRangeFilter)
+final statsTimeRangeFilterProvider = StatsTimeRangeFilterProvider._();
+
+final class StatsTimeRangeFilterProvider
+    extends $NotifierProvider<StatsTimeRangeFilter, StatsTimeRange> {
+  StatsTimeRangeFilterProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'statsTimeRangeFilterProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$statsTimeRangeFilterHash();
+
+  @$internal
+  @override
+  StatsTimeRangeFilter create() => StatsTimeRangeFilter();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(StatsTimeRange value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<StatsTimeRange>(value),
+    );
+  }
+}
+
+String _$statsTimeRangeFilterHash() =>
+    r'e94417ddace1036ff39fb84ca24091fffe595608';
+
+abstract class _$StatsTimeRangeFilter extends $Notifier<StatsTimeRange> {
+  StatsTimeRange build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<StatsTimeRange, StatsTimeRange>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<StatsTimeRange, StatsTimeRange>,
+              StatsTimeRange,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(listeningStatsService)
 final listeningStatsServiceProvider = ListeningStatsServiceProvider._();
 
@@ -96,4 +149,4 @@ final class ListeningStatsProvider
   }
 }
 
-String _$listeningStatsHash() => r'5d699d756453d8fb4a226bfb3b603c816ce1f69d';
+String _$listeningStatsHash() => r'46137be38fcd2cb8668c6a898289682713c1a8fc';

@@ -123,7 +123,8 @@ class SleepTimer extends _$SleepTimer {
           position: position,
           trackDuration: mediaService.duration,
           hasCustomChapters: mediaService.isPlaylistOpen,
-          customChapters: mediaService.customChapters ??
+          customChapters:
+              mediaService.customChapters ??
               (mediaService.lastChapters.isNotEmpty
                   ? mediaService.lastChapters
                   : null),
@@ -194,7 +195,9 @@ Duration calculateEndOfChapterRemaining({
 
   // Single file with embedded chapters.
   var chapterEndTime = trackDuration;
-  if (customChapters != null && customChapters.isNotEmpty) {
+  final hasEmbeddedChapters =
+      customChapters != null && customChapters.isNotEmpty;
+  if (hasEmbeddedChapters) {
     final positionSeconds = position.inMilliseconds / 1000.0;
     final index = MediaService.currentChapterIndex(
       customChapters,
@@ -204,6 +207,9 @@ Duration calculateEndOfChapterRemaining({
     if (endTime != null) {
       chapterEndTime = Duration(milliseconds: (endTime * 1000).toInt());
     }
+  } else if (trackDuration <= Duration.zero) {
+    // Duration has not been probed yet; avoid triggering the 3s fade prematurely.
+    return fallbackDuration;
   }
 
   final remaining = chapterEndTime - position;

@@ -2,9 +2,11 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:canto_sync/core/services/playback_sync_service.dart';
+import 'package:canto_sync/core/utils/format_duration.dart';
 import 'package:canto_sync/features/library/data/book.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
-import 'package:canto_sync/core/utils/format_duration.dart';
+import 'package:canto_sync/features/library/ui/metadata_editor.dart';
 
 class BookInfoDialog extends ConsumerStatefulWidget {
   const BookInfoDialog({super.key, required this.book});
@@ -96,13 +98,34 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
                       _InfoRow(
                         label: 'Author',
                         value: book.author ?? 'Unknown',
+                        onTap: (book.author != null && book.author!.isNotEmpty)
+                            ? () {
+                                ref
+                                    .read(librarySearchQueryProvider.notifier)
+                                    .setQuery(book.author!);
+                                Navigator.pop(context);
+                              }
+                            : null,
                       ),
                       _InfoRow(
                         label: 'Narrator',
                         value: book.narrator ?? 'Unknown',
                       ),
                       _InfoRow(label: 'Album', value: book.album ?? 'N/A'),
-                      _InfoRow(label: 'Series', value: book.series ?? 'N/A'),
+                      _InfoRow(
+                        label: 'Series',
+                        value: book.series != null
+                            ? '${book.series}${book.seriesIndex != null ? ' #${book.seriesIndex}' : ''}'
+                            : 'N/A',
+                        onTap: (book.series != null && book.series!.isNotEmpty)
+                            ? () {
+                                ref
+                                    .read(librarySearchQueryProvider.notifier)
+                                    .setQuery(book.series!);
+                                Navigator.pop(context);
+                              }
+                            : null,
+                      ),
                       _InfoRow(
                         label: 'Length',
                         value: _formatDuration(book.durationSeconds),
@@ -137,7 +160,32 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
         ),
       ),
       actions: [
-        FilledButton(
+        if (book.path != null)
+          FilledButton(
+            onPressed: () {
+              ref.read(playbackSyncProvider).resumeBook(book.path!);
+              Navigator.pop(context);
+            },
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(FluentIcons.play, size: 12),
+                SizedBox(width: 6),
+                Text('Play'),
+              ],
+            ),
+          ),
+        Button(
+          onPressed: () {
+            Navigator.pop(context);
+            showDialog(
+              context: context,
+              builder: (context) => MetadataEditor(book: book),
+            );
+          },
+          child: const Text('Edit Metadata'),
+        ),
+        Button(
           child: const Text('Close'),
           onPressed: () => Navigator.pop(context),
         ),
@@ -151,10 +199,12 @@ class _InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.isPath = false,
+    this.onTap,
   });
   final String label;
   final String value;
   final bool isPath;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -171,12 +221,28 @@ class _InfoRow extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            value,
-            style: theme.typography.bodyStrong,
-            maxLines: isPath ? 2 : 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          if (onTap != null)
+            HyperlinkButton(
+              onPressed: onTap,
+              style: ButtonStyle(
+                padding: WidgetStateProperty.all(EdgeInsets.zero),
+              ),
+              child: Text(
+                value,
+                style: theme.typography.bodyStrong?.copyWith(
+                  color: theme.accentColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            )
+          else
+            Text(
+              value,
+              style: theme.typography.bodyStrong,
+              maxLines: isPath ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
         ],
       ),
     );

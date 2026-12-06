@@ -5,7 +5,6 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-import 'package:percent_indicator/percent_indicator.dart';
 import 'package:canto_sync/features/library/data/book.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
 import 'package:canto_sync/core/services/playback_sync_service.dart';
@@ -27,6 +26,29 @@ class LibraryViewMode extends _$LibraryViewMode {
   void toggle() => state = !state;
 }
 
+@riverpod
+class LibrarySelection extends _$LibrarySelection {
+  @override
+  ({bool enabled, Set<String> paths}) build() =>
+      (enabled: false, paths: const {});
+
+  void toggleMode() {
+    state = (enabled: !state.enabled, paths: const {});
+  }
+
+  void togglePath(String path) {
+    final next = Set<String>.from(state.paths);
+    if (!next.add(path)) {
+      next.remove(path);
+    }
+    state = (enabled: state.enabled, paths: next);
+  }
+
+  void clear() {
+    state = (enabled: false, paths: const {});
+  }
+}
+
 class LibraryScreen extends HookConsumerWidget {
   const LibraryScreen({super.key});
 
@@ -37,6 +59,13 @@ class LibraryScreen extends HookConsumerWidget {
     final isGroupingEnabled = ref.watch(libraryGroupingModeProvider);
     final selectedCollection = ref.watch(libraryCollectionFilterProvider);
     final collectionsAsync = ref.watch(libraryCollectionsProvider);
+    final sortOption = ref.watch(librarySortModeProvider);
+    final statusFilter = ref.watch(libraryStatusFilterModeProvider);
+    final hasMiniPlayer = ref.watch(currentBookPathProvider) != null;
+    final selection = ref.watch(librarySelectionProvider);
+    final collectionStats = ref.watch(libraryCollectionCountsProvider).value;
+    final isSidebarCollapsed = useState(false);
+    final isDragHovering = useState(false);
 
     final sortedCollections = collectionsAsync.maybeWhen(
       data: (c) => c,
@@ -162,11 +191,25 @@ class LibraryScreen extends HookConsumerWidget {
             ),
             const SizedBox(width: 8),
             Tooltip(
-              message: 'Toggle View Mode',
+              message: isSidebarCollapsed.value
+                  ? 'Show Collections'
+                  : 'Hide Collections',
               child: IconButton(
                 icon: Icon(
-                  viewMode ? FluentIcons.list : FluentIcons.view_all,
+                  FluentIcons.side_panel,
+                  color: !isSidebarCollapsed.value
+                      ? FluentTheme.of(context).accentColor
+                      : null,
                 ),
+                onPressed: () =>
+                    isSidebarCollapsed.value = !isSidebarCollapsed.value,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Toggle View Mode',
+              child: IconButton(
+                icon: Icon(viewMode ? FluentIcons.list : FluentIcons.view_all),
                 onPressed: () =>
                     ref.read(libraryViewModeProvider.notifier).toggle(),
               ),
@@ -185,6 +228,20 @@ class LibraryScreen extends HookConsumerWidget {
                 ),
                 onPressed: () =>
                     ref.read(libraryGroupingModeProvider.notifier).toggle(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: selection.enabled ? 'Exit Selection' : 'Select Books',
+              child: IconButton(
+                icon: Icon(
+                  FluentIcons.multi_select,
+                  color: selection.enabled
+                      ? FluentTheme.of(context).accentColor
+                      : null,
+                ),
+                onPressed: () =>
+                    ref.read(librarySelectionProvider.notifier).toggleMode(),
               ),
             ),
             const SizedBox(width: 8),
@@ -212,20 +269,28 @@ class LibraryScreen extends HookConsumerWidget {
       ),
       content: Row(
         children: [
-          _Sidebar(
-            selectedCollection: selectedCollection,
-            sortedCollections: sortedCollections,
-          ),
-          const Divider(direction: Axis.vertical),
+          if (!isSidebarCollapsed.value) ...[
+            _Sidebar(
+              selectedCollection: selectedCollection,
+              sortedCollections: sortedCollections,
+              totalBooks: collectionStats?.total,
+              collectionCounts: collectionStats?.counts ?? const {},
+              bottomPadding: hasMiniPlayer
+                  ? AppConstants.miniPlayerClearance
+                  : 8,
+            ),
+            const Divider(direction: Axis.vertical),
+          ],
           Expanded(
             child: DropTarget(
+              onDragEntered: (_) => isDragHovering.value = true,
+              onDragExited: (_) => isDragHovering.value = false,
               onDragDone: (detail) async {
+                isDragHovering.value = false;
                 final files = detail.files;
                 if (files.isEmpty) return;
                 final libraryService = ref.read(libraryServiceProvider);
-                final settingsNotifier = ref.read(
-                  appSettingsProvider.notifier,
-                );
+                final settingsNotifier = ref.read(appSettingsProvider.notifier);
                 int totalAdded = 0;
                 for (final file in files) {
                   if (await Directory(file.path).exists()) {
@@ -271,31 +336,90 @@ class LibraryScreen extends HookConsumerWidget {
                   }
                 }
               },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Stack(
                 children: [
-                  const _RecentsRow(),
-                  Expanded(
-                    child: Skeletonizer(
-                      enabled: booksAsync.isLoading,
-                      child: isGroupingEnabled
-                          ? _GroupedView(
-                              viewMode: viewMode,
-                            )
-                          : booksAsync.maybeWhen(
-                              data: (books) {
-                                if (books.isEmpty) {
-                                  return _EmptyState(onAddFolder: pickFolder);
-                                }
-                                return _BookList(
-                                  books: books,
-                                  isGridView: viewMode,
-                                );
-                              },
-                              orElse: () => const Center(child: ProgressRing()),
-                            ),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _FilterSortBar(
+                        bookCount: booksAsync.value?.length,
+                        sortOption: sortOption,
+                        statusFilter: statusFilter,
+                      ),
+                      if (selection.enabled)
+                        _BatchActionBar(
+                          selectedPaths: selection.paths.toList(),
+                        ),
+                      const _RecentsRow(),
+                      Expanded(
+                        child: Skeletonizer(
+                          enabled: booksAsync.isLoading,
+                          child: isGroupingEnabled
+                              ? _GroupedView(
+                                  viewMode: viewMode,
+                                  bottomPadding: hasMiniPlayer
+                                      ? AppConstants.miniPlayerClearance
+                                      : 16,
+                                )
+                              : booksAsync.maybeWhen(
+                                  data: (books) {
+                                    if (books.isEmpty) {
+                                      return _EmptyState(
+                                        onAddFolder: pickFolder,
+                                      );
+                                    }
+                                    return _BookList(
+                                      books: books,
+                                      isGridView: viewMode,
+                                      bottomPadding: hasMiniPlayer
+                                          ? AppConstants.miniPlayerClearance
+                                          : 16,
+                                    );
+                                  },
+                                  orElse: () =>
+                                      const Center(child: ProgressRing()),
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
+                  if (isDragHovering.value)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: Container(
+                          margin: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: FluentTheme.of(
+                              context,
+                            ).accentColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: FluentTheme.of(context).accentColor,
+                              width: 2,
+                            ),
+                          ),
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  FluentIcons.download,
+                                  size: 40,
+                                  color: FluentTheme.of(context).accentColor,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Drop folders or audiobooks to import',
+                                  style: FluentTheme.of(
+                                    context,
+                                  ).typography.subtitle,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -310,16 +434,26 @@ class _Sidebar extends ConsumerWidget {
   const _Sidebar({
     required this.selectedCollection,
     required this.sortedCollections,
+    this.totalBooks,
+    this.collectionCounts = const {},
+    this.bottomPadding = 8,
   });
   final String? selectedCollection;
   final List<String> sortedCollections;
+  final int? totalBooks;
+  final Map<String, int> collectionCounts;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final allTitle = totalBooks != null
+        ? 'All Books ($totalBooks)'
+        : 'All Books';
+
     return SizedBox(
       width: 200,
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: EdgeInsets.only(top: 8, bottom: bottomPadding),
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -331,7 +465,7 @@ class _Sidebar extends ConsumerWidget {
           ListTile.selectable(
             selected: selectedCollection == null,
             leading: const Icon(FluentIcons.all_apps),
-            title: const Text('All Books'),
+            title: Text(allTitle),
             onPressed: () => ref
                 .read(libraryCollectionFilterProvider.notifier)
                 .setFilter(null),
@@ -339,6 +473,7 @@ class _Sidebar extends ConsumerWidget {
           ...sortedCollections.map(
             (c) => _CollectionTile(
               name: c,
+              count: collectionCounts[c],
               isSelected: selectedCollection == c,
               onTap: () => ref
                   .read(libraryCollectionFilterProvider.notifier)
@@ -356,10 +491,12 @@ class _CollectionTile extends ConsumerStatefulWidget {
     required this.name,
     required this.isSelected,
     required this.onTap,
+    this.count,
   });
   final String name;
   final bool isSelected;
   final VoidCallback onTap;
+  final int? count;
 
   @override
   ConsumerState<_CollectionTile> createState() => _CollectionTileState();
@@ -389,7 +526,12 @@ class _CollectionTileState extends ConsumerState<_CollectionTile> {
         child: ListTile.selectable(
           selected: widget.isSelected,
           leading: const Icon(FluentIcons.library),
-          title: Text(widget.name),
+          title: Text(
+            widget.count != null
+                ? '${widget.name} (${widget.count})'
+                : widget.name,
+            overflow: TextOverflow.ellipsis,
+          ),
           onPressed: widget.onTap,
         ),
       ),
@@ -435,9 +577,7 @@ class _CollectionTileState extends ConsumerState<_CollectionTile> {
                   orElse: () => collectionBooks.first,
                 );
                 if (firstToPlay.path != null) {
-                  ref
-                      .read(playbackSyncProvider)
-                      .resumeBook(firstToPlay.path!);
+                  ref.read(playbackSyncProvider).resumeBook(firstToPlay.path!);
                 }
               }
             },
@@ -528,17 +668,19 @@ class _BookList extends StatelessWidget {
     required this.books,
     required this.isGridView,
     this.seriesTotals,
+    this.bottomPadding = 16,
   });
 
   final List<Book> books;
   final bool isGridView;
   final Map<String, int>? seriesTotals;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
     if (isGridView) {
       return GridView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: 180,
           childAspectRatio: 0.65,
@@ -558,6 +700,7 @@ class _BookList extends StatelessWidget {
       );
     } else {
       return ListView.builder(
+        padding: EdgeInsets.only(bottom: bottomPadding),
         itemCount: books.length,
         itemBuilder: (context, index) {
           return _BookListTile(book: books[index]);
@@ -587,6 +730,11 @@ class _BookListTileState extends ConsumerState<_BookListTile> {
   @override
   Widget build(BuildContext context) {
     final book = widget.book;
+    final selection = ref.watch(librarySelectionProvider);
+    final isSelected = book.path != null && selection.paths.contains(book.path);
+    final currentBookPath = ref.watch(currentBookPathProvider);
+    final isNowPlaying = book.path != null && currentBookPath == book.path;
+
     return FlyoutTarget(
       controller: _flyoutController,
       child: GestureDetector(
@@ -598,20 +746,61 @@ class _BookListTileState extends ConsumerState<_BookListTile> {
           _flyoutController,
         ),
         child: ListTile(
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: book.coverPath != null
-                ? Image.file(
-                    File(book.coverPath!),
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const Icon(FluentIcons.music_note),
-                  )
-                : const Icon(FluentIcons.music_note),
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selection.enabled) ...[
+                Checkbox(
+                  checked: isSelected,
+                  onChanged: book.path == null
+                      ? null
+                      : (_) => ref
+                            .read(librarySelectionProvider.notifier)
+                            .togglePath(book.path!),
+                ),
+                const SizedBox(width: 8),
+              ],
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: book.coverPath != null
+                    ? Image.file(
+                        File(book.coverPath!),
+                        width: 40,
+                        height: 40,
+                        cacheWidth: 100,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(FluentIcons.music_note),
+                      )
+                    : const Icon(FluentIcons.music_note),
+              ),
+            ],
           ),
-          title: Text(book.title ?? 'Unknown'),
+          title: Row(
+            children: [
+              if (isNowPlaying) ...[
+                Icon(
+                  FluentIcons.volume3,
+                  size: 14,
+                  color: FluentTheme.of(context).accentColor,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  book.title ?? 'Unknown',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: isNowPlaying
+                      ? TextStyle(
+                          color: FluentTheme.of(context).accentColor,
+                          fontWeight: FontWeight.w600,
+                        )
+                      : null,
+                ),
+              ),
+            ],
+          ),
           subtitle: Text(book.author ?? 'Unknown Author'),
           trailing: book.fileExtension.isNotEmpty
               ? Container(
@@ -635,16 +824,22 @@ class _BookListTileState extends ConsumerState<_BookListTile> {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: FluentTheme.of(
-                        context,
-                      ).typography.caption?.color,
+                      color: FluentTheme.of(context).typography.caption?.color,
                     ),
                   ),
                 )
               : null,
           onPressed: book.path == null
               ? null
-              : () => ref.read(playbackSyncProvider).resumeBook(book.path!),
+              : () {
+                  if (selection.enabled) {
+                    ref
+                        .read(librarySelectionProvider.notifier)
+                        .togglePath(book.path!);
+                  } else {
+                    ref.read(playbackSyncProvider).resumeBook(book.path!);
+                  }
+                },
         ),
       ),
     );
@@ -652,8 +847,9 @@ class _BookListTileState extends ConsumerState<_BookListTile> {
 }
 
 class _GroupedView extends ConsumerWidget {
-  const _GroupedView({required this.viewMode});
+  const _GroupedView({required this.viewMode, this.bottomPadding = 16});
   final bool viewMode;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -668,6 +864,7 @@ class _GroupedView extends ConsumerWidget {
         );
 
         return ListView.builder(
+          padding: EdgeInsets.only(bottom: bottomPadding),
           itemCount: sortedKeys.length,
           itemBuilder: (context, index) {
             final series = sortedKeys[index];
@@ -727,9 +924,7 @@ class _RecentsRow extends ConsumerWidget {
             itemBuilder: (context, index) => Container(
               width: 120,
               margin: const EdgeInsets.symmetric(horizontal: 8),
-              child: BookCard(
-                book: recentBooks[index],
-              ),
+              child: BookCard(book: recentBooks[index]),
             ),
           ),
         ),
@@ -739,31 +934,77 @@ class _RecentsRow extends ConsumerWidget {
   }
 }
 
-double calculateBookProgress(Book book) {
-  final dur = book.durationSeconds ?? 0;
-  if (dur <= 0) return 0.0;
-  final pos = book.positionSeconds ?? 0;
-  if (book.audioFiles != null &&
-      book.audioFiles!.length > 1 &&
-      book.filesMetadata != null &&
-      book.filesMetadata!.isNotEmpty) {
-    final trackIndex = (book.lastTrackIndex ?? 0).clamp(0, book.filesMetadata!.length - 1);
-    double cumulativeBefore = 0;
-    for (int i = 0; i < trackIndex; i++) {
-      cumulativeBefore += book.filesMetadata![i].duration ?? 0;
-    }
-    final effectivePos = cumulativeBefore + pos;
-    return (effectivePos / dur).clamp(0.0, 1.0);
+class _FilterSortBar extends ConsumerWidget {
+  const _FilterSortBar({
+    required this.bookCount,
+    required this.sortOption,
+    required this.statusFilter,
+  });
+
+  final int? bookCount;
+  final LibrarySortOption sortOption;
+  final LibraryStatusFilter statusFilter;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final countText = bookCount == null
+        ? 'Loading...'
+        : '$bookCount ${bookCount == 1 ? 'book' : 'books'}';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Row(
+        children: [
+          Text(
+            countText,
+            style: FluentTheme.of(context).typography.caption?.copyWith(
+              color: FluentTheme.of(context).resources.textFillColorSecondary,
+            ),
+          ),
+          const Spacer(),
+          ComboBox<LibraryStatusFilter>(
+            value: statusFilter,
+            items: LibraryStatusFilter.values
+                .map(
+                  (f) => ComboBoxItem<LibraryStatusFilter>(
+                    value: f,
+                    child: Text(f.label),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) {
+                ref
+                    .read(libraryStatusFilterModeProvider.notifier)
+                    .setStatus(value);
+              }
+            },
+          ),
+          const SizedBox(width: 8),
+          ComboBox<LibrarySortOption>(
+            value: sortOption,
+            items: LibrarySortOption.values
+                .map(
+                  (s) => ComboBoxItem<LibrarySortOption>(
+                    value: s,
+                    child: Text(s.label),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) {
+                ref.read(librarySortModeProvider.notifier).setSort(value);
+              }
+            },
+          ),
+        ],
+      ),
+    );
   }
-  return (pos / dur).clamp(0.0, 1.0);
 }
 
 class BookCard extends ConsumerStatefulWidget {
-  const BookCard({
-    required this.book,
-    this.seriesTotal,
-    super.key,
-  });
+  const BookCard({required this.book, this.seriesTotal, super.key});
   final Book book;
   final int? seriesTotal;
 
@@ -789,6 +1030,10 @@ class _BookCardState extends ConsumerState<BookCard> {
         progress > 0 && progress < AppConstants.bookCompletionThreshold;
     final isCompleted = progress >= AppConstants.bookCompletionThreshold;
     final semanticColors = context.semanticColors;
+    final selection = ref.watch(librarySelectionProvider);
+    final isSelected = book.path != null && selection.paths.contains(book.path);
+    final currentBookPath = ref.watch(currentBookPathProvider);
+    final isNowPlaying = book.path != null && currentBookPath == book.path;
 
     return FlyoutTarget(
       controller: _flyoutController,
@@ -803,10 +1048,21 @@ class _BookCardState extends ConsumerState<BookCard> {
         child: HoverButton(
           onPressed: book.path == null
               ? null
-              : () => ref.read(playbackSyncProvider).resumeBook(book.path!),
+              : () {
+                  if (selection.enabled) {
+                    ref
+                        .read(librarySelectionProvider.notifier)
+                        .togglePath(book.path!);
+                  } else {
+                    ref.read(playbackSyncProvider).resumeBook(book.path!);
+                  }
+                },
           builder: (context, states) => Card(
             padding: EdgeInsets.zero,
             borderRadius: BorderRadius.circular(8),
+            borderColor: (isSelected || isNowPlaying)
+                ? FluentTheme.of(context).accentColor
+                : null,
             child: Stack(
               children: [
                 Column(
@@ -824,18 +1080,19 @@ class _BookCardState extends ConsumerState<BookCard> {
                               Image.file(
                                 File(book.coverPath!),
                                 fit: BoxFit.cover,
+                                cacheWidth: 400,
                                 errorBuilder: (context, error, stackTrace) =>
                                     Container(
-                                  color: FluentTheme.of(
-                                    context,
-                                  ).resources.subtleFillColorSecondary,
-                                  child: const Center(
-                                    child: Icon(
-                                      FluentIcons.music_in_collection,
-                                      size: 48,
+                                      color: FluentTheme.of(
+                                        context,
+                                      ).resources.subtleFillColorSecondary,
+                                      child: const Center(
+                                        child: Icon(
+                                          FluentIcons.music_in_collection,
+                                          size: 48,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
                               )
                             else
                               Container(
@@ -850,171 +1107,238 @@ class _BookCardState extends ConsumerState<BookCard> {
                                 ),
                               ),
 
-                          if (hasProgress)
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: semanticColors.overlayScrim,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: CircularPercentIndicator(
-                                  radius: 12.0,
-                                  lineWidth: 3.0,
-                                  percent: progress,
-                                  progressColor:
-                                      FluentTheme.of(context).accentColor,
-                                  backgroundColor:
-                                      semanticColors.progressTrack,
+                            if (isNowPlaying && !selection.enabled)
+                              _Badge(
+                                icon: FluentIcons.volume3,
+                                label: 'Playing',
+                                color: FluentTheme.of(context).accentColor,
+                              )
+                            else if (isCompleted)
+                              _Badge(
+                                icon: FluentIcons.check_mark,
+                                label: 'Finished',
+                                color: semanticColors.success,
+                              ),
+
+                            if (book.series != null && book.seriesIndex != null)
+                              Positioned(
+                                bottom: hasProgress ? 10 : 8,
+                                right: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: semanticColors.overlayScrim,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    'Book ${book.seriesIndex}${seriesTotal != null ? ' of $seriesTotal' : ''}',
+                                    style: TextStyle(
+                                      color: semanticColors.onOverlay,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
 
-                          if (isCompleted)
-                            _Badge(
-                              icon: FluentIcons.check_mark,
-                              label: 'Finished',
-                              color: semanticColors.success,
-                            ),
-
-                          if (hasProgress)
-                            _Badge(
-                              icon: FluentIcons.play_resume,
-                              label: 'Continue',
-                              color: semanticColors.warning,
-                              topOffset: isCompleted ? 36 : 8,
-                            ),
-
-                          if (book.series != null && book.seriesIndex != null)
-                            Positioned(
-                              bottom: 8,
-                              right: 8,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                            if (hasProgress)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  height: 3,
+                                  color: semanticColors.progressTrack,
+                                  alignment: Alignment.centerLeft,
+                                  child: FractionallySizedBox(
+                                    widthFactor: progress,
+                                    child: Container(
+                                      color: FluentTheme.of(
+                                        context,
+                                      ).accentColor,
+                                    ),
+                                  ),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: semanticColors.overlayScrim,
-                                  borderRadius: BorderRadius.circular(12),
+                              ),
+
+                            if (selection.enabled)
+                              Positioned(
+                                top: 6,
+                                left: 6,
+                                child: Checkbox(
+                                  checked: isSelected,
+                                  onChanged: book.path == null
+                                      ? null
+                                      : (_) => ref
+                                            .read(
+                                              librarySelectionProvider.notifier,
+                                            )
+                                            .togglePath(book.path!),
                                 ),
-                                child: Text(
-                                  'Book ${book.seriesIndex}${seriesTotal != null ? ' of $seriesTotal' : ''}',
-                                  style: TextStyle(
+                              ),
+
+                            if (states.isHovered && !selection.enabled) ...[
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: ColoredBox(
+                                    color: semanticColors.overlayScrim
+                                        .withValues(alpha: 0.35),
+                                  ),
+                                ),
+                              ),
+                              Center(
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: FluentTheme.of(context).accentColor,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.35,
+                                        ),
+                                        blurRadius: 8,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    FluentIcons.play_solid,
+                                    size: 18,
                                     color: semanticColors.onOverlay,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          book.title ?? 'Unknown',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: FluentTheme.of(context).typography.bodyStrong,
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                book.author ?? 'Unknown Author',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: FluentTheme.of(
-                                  context,
-                                ).typography.caption,
-                              ),
-                            ),
-                            if (book.fileExtension.isNotEmpty) ...[
-                              const SizedBox(width: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: FluentTheme.of(
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: GestureDetector(
+                                  onTapDown: (details) => _showBookContextMenu(
                                     context,
-                                  ).resources.subtleFillColorSecondary,
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: FluentTheme.of(
-                                      context,
-                                    ).resources.controlStrokeColorDefault,
+                                    ref,
+                                    book,
+                                    details.globalPosition,
+                                    _flyoutController,
                                   ),
-                                ),
-                                child: Text(
-                                  book.fileExtension.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                    color: FluentTheme.of(
-                                      context,
-                                    ).typography.caption?.color,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: BoxDecoration(
+                                      color: semanticColors.overlayScrim,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      FluentIcons.more,
+                                      size: 14,
+                                      color: semanticColors.onOverlay,
+                                    ),
                                   ),
                                 ),
                               ),
                             ],
                           ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              if (states.isHovered)
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: IconButton(
-                    icon: const Icon(FluentIcons.edit),
-                    onPressed: () => Navigator.push(
-                      context,
-                      FluentPageRoute(
-                        builder: (context) => MetadataEditor(book: book),
+                    Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            book.title ?? 'Unknown',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: FluentTheme.of(
+                              context,
+                            ).typography.bodyStrong,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  book.author ?? 'Unknown Author',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: FluentTheme.of(
+                                    context,
+                                  ).typography.caption,
+                                ),
+                              ),
+                              if (book.fileExtension.isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: FluentTheme.of(
+                                      context,
+                                    ).resources.subtleFillColorSecondary,
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(
+                                      color: FluentTheme.of(
+                                        context,
+                                      ).resources.controlStrokeColorDefault,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    book.fileExtension.toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: FluentTheme.of(
+                                        context,
+                                      ).typography.caption?.color,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (states.isHovered)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: IconButton(
+                      icon: const Icon(FluentIcons.edit),
+                      onPressed: () => Navigator.push(
+                        context,
+                        FluentPageRoute(
+                          builder: (context) => MetadataEditor(book: book),
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge({
-    required this.icon,
-    required this.label,
-    required this.color,
-    this.topOffset = 8,
-  });
+  const _Badge({required this.icon, required this.label, required this.color});
   final IconData icon;
   final String label;
   final Color color;
-  final double topOffset;
 
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      top: topOffset,
+      top: 8,
       left: 8,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1065,9 +1389,7 @@ void _showBookContextMenu(
           text: const Text('Edit Metadata'),
           onPressed: () => Navigator.push(
             context,
-            FluentPageRoute(
-              builder: (context) => MetadataEditor(book: book),
-            ),
+            FluentPageRoute(builder: (context) => MetadataEditor(book: book)),
           ),
         ),
         MenuFlyoutItem(
@@ -1155,7 +1477,9 @@ void _showAddToCollectionDialog(
           onPressed: () {
             final name = textController.text.trim();
             if (name.isNotEmpty && book.path != null) {
-              ref.read(libraryServiceProvider).assignCollection(book.path!, name);
+              ref
+                  .read(libraryServiceProvider)
+                  .assignCollection(book.path!, name);
             }
             Navigator.pop(dialogContext);
           },
@@ -1163,4 +1487,132 @@ void _showAddToCollectionDialog(
       ],
     ),
   ).whenComplete(textController.dispose);
+}
+
+class _BatchActionBar extends ConsumerWidget {
+  const _BatchActionBar({required this.selectedPaths});
+
+  final List<String> selectedPaths;
+
+  Future<String?> _promptText(
+    BuildContext context, {
+    required String title,
+    required String placeholder,
+  }) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => ContentDialog(
+        title: Text(title),
+        content: TextBox(
+          controller: controller,
+          placeholder: placeholder,
+          autofocus: true,
+        ),
+        actions: [
+          Button(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.pop(dialogContext),
+          ),
+          FilledButton(
+            child: const Text('Apply'),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = FluentTheme.of(context);
+    final hasSelection = selectedPaths.isNotEmpty;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.resources.cardBackgroundFillColorDefault,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.accentColor.withValues(alpha: 0.4)),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${selectedPaths.length} selected',
+            style: theme.typography.bodyStrong,
+          ),
+          Button(
+            onPressed: !hasSelection
+                ? null
+                : () async {
+                    final name = await _promptText(
+                      context,
+                      title: 'Add to Collection',
+                      placeholder: 'e.g. Sci-Fi, Favorites',
+                    );
+                    if (name != null && name.isNotEmpty) {
+                      await ref
+                          .read(libraryServiceProvider)
+                          .batchAddToCollection(selectedPaths, name);
+                      ref.read(librarySelectionProvider.notifier).clear();
+                    }
+                  },
+            child: const Text('Add to Collection'),
+          ),
+          Button(
+            onPressed: !hasSelection
+                ? null
+                : () async {
+                    final name = await _promptText(
+                      context,
+                      title: 'Set Series',
+                      placeholder: 'Series name (empty to clear)',
+                    );
+                    if (name != null) {
+                      await ref
+                          .read(libraryServiceProvider)
+                          .batchSetSeries(selectedPaths, name);
+                      ref.read(librarySelectionProvider.notifier).clear();
+                    }
+                  },
+            child: const Text('Set Series'),
+          ),
+          Button(
+            onPressed: !hasSelection
+                ? null
+                : () async {
+                    await ref
+                        .read(libraryServiceProvider)
+                        .batchMarkFinished(selectedPaths);
+                    ref.read(librarySelectionProvider.notifier).clear();
+                  },
+            child: const Text('Mark Finished'),
+          ),
+          Button(
+            onPressed: !hasSelection
+                ? null
+                : () async {
+                    await ref
+                        .read(libraryServiceProvider)
+                        .batchResetProgress(selectedPaths);
+                    ref.read(librarySelectionProvider.notifier).clear();
+                  },
+            child: const Text('Reset Progress'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                ref.read(librarySelectionProvider.notifier).clear(),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
 }

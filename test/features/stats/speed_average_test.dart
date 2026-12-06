@@ -12,10 +12,7 @@ void main() {
 
     test('mixed speeds weighting calculates correct weighted average', () {
       // 1.0x with 1 session, 2.0x with 3 sessions -> (1.0*1 + 2.0*3) / 4 = 7.0 / 4 = 1.75
-      final usage = {
-        1.0: 1,
-        2.0: 3,
-      };
+      final usage = {1.0: 1, 2.0: 3};
       final avg = calculateWeightedAverageSpeed(usage);
       expect(avg, closeTo(1.75, 0.0001));
     });
@@ -25,27 +22,25 @@ void main() {
       // 1.5x (4 sessions) = 6.0
       // 2.0x (4 sessions) = 8.0
       // total sessions = 10, total weighted = 16.0 -> avg = 1.6
-      final usage = {
-        1.0: 2,
-        1.5: 4,
-        2.0: 4,
-      };
+      final usage = {1.0: 2, 1.5: 4, 2.0: 4};
       final avg = calculateWeightedAverageSpeed(usage);
       expect(avg, closeTo(1.6, 0.0001));
     });
 
     test('totalWeight == 0 returns current/default average', () {
       final emptyUsage = <double, int>{};
-      expect(calculateWeightedAverageSpeed(emptyUsage, currentAverage: 1.0), 1.0);
-      expect(calculateWeightedAverageSpeed(emptyUsage, currentAverage: 1.5), 1.5);
+      expect(
+        calculateWeightedAverageSpeed(emptyUsage, currentAverage: 1.0),
+        1.0,
+      );
+      expect(
+        calculateWeightedAverageSpeed(emptyUsage, currentAverage: 1.5),
+        1.5,
+      );
     });
 
     test('JSON round-trip parsing parses keys as double and values as int', () {
-      final speedUsageMap = {
-        1.25: 3,
-        1.5: 7,
-        2.0: 1,
-      };
+      final speedUsageMap = {1.25: 3, 1.5: 7, 2.0: 1};
 
       // Encode map where keys are stringified doubles
       final encoded = json.encode(
@@ -64,11 +59,14 @@ void main() {
       expect(avg, closeTo(16.25 / 11, 0.0001));
     });
 
-    test('parseSpeedUsageJson handles null, empty, and invalid json gracefully', () {
-      expect(parseSpeedUsageJson(null), isEmpty);
-      expect(parseSpeedUsageJson(''), isEmpty);
-      expect(parseSpeedUsageJson('not json'), isEmpty);
-      expect(parseSpeedUsageJson('{"invalid": "value"}'), isEmpty);
-    });
+    test(
+      'parseSpeedUsageJson handles null, empty, and invalid json gracefully',
+      () {
+        expect(parseSpeedUsageJson(null), isEmpty);
+        expect(parseSpeedUsageJson(''), isEmpty);
+        expect(parseSpeedUsageJson('not json'), isEmpty);
+        expect(parseSpeedUsageJson('{"invalid": "value"}'), isEmpty);
+      },
+    );
   });
 }

@@ -64,10 +64,7 @@ class _SleepTimerOverlayState extends State<SleepTimerOverlay>
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, child) {
-          return Opacity(
-            opacity: _controller.value,
-            child: child,
-          );
+          return Opacity(opacity: _controller.value, child: child);
         },
         child: DecoratedBox(
           decoration: BoxDecoration(

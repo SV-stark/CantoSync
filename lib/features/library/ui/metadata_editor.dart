@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:canto_sync/core/services/online_metadata_service.dart';
 import 'package:canto_sync/features/library/data/book.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
 
@@ -53,6 +55,88 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
   }
 
   bool _isSaving = false;
+  bool _isSearchingOnline = false;
+  String? _pendingCoverPath;
+
+  Future<void> _pickLocalCover() async {
+    final files = await FilePicker.pickFiles(type: FileType.image);
+    if (files.isEmpty || files.first.path == null) return;
+    if (!mounted) return;
+    setState(() => _pendingCoverPath = files.first.path!);
+  }
+
+  Future<void> _searchOnline() async {
+    if (_isSearchingOnline) return;
+    final query = [
+      _titleController.text.trim(),
+      _authorController.text.trim(),
+    ].where((s) => s.isNotEmpty).join(' ');
+    if (query.isEmpty) return;
+
+    setState(() => _isSearchingOnline = true);
+    try {
+      final results = await ref
+          .read(onlineMetadataServiceProvider)
+          .searchBooks(query);
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => ContentDialog(
+          title: const Text('Online Metadata Results'),
+          content: SizedBox(
+            width: 420,
+            height: 320,
+            child: results.isEmpty
+                ? const Center(child: Text('No matching books found.'))
+                : ListView.builder(
+                    itemCount: results.length,
+                    itemBuilder: (context, index) {
+                      final r = results[index];
+                      final year = r.firstPublishYear != null
+                          ? ' (${r.firstPublishYear})'
+                          : '';
+                      return ListTile(
+                        title: Text('${r.title}$year'),
+                        subtitle: Text(r.author ?? 'Unknown Author'),
+                        trailing: r.coverUrl != null
+                            ? const Icon(FluentIcons.photo2, size: 16)
+                            : null,
+                        onPressed: () async {
+                          _titleController.text = r.title;
+                          if (r.author != null && r.author!.isNotEmpty) {
+                            _authorController.text = r.author!;
+                          }
+                          if (r.coverUrl != null) {
+                            final downloaded = await ref
+                                .read(onlineMetadataServiceProvider)
+                                .downloadCoverToCache(r.coverUrl!);
+                            if (downloaded != null && mounted) {
+                              setState(() => _pendingCoverPath = downloaded);
+                            }
+                          }
+                          if (dialogContext.mounted) {
+                            Navigator.pop(dialogContext);
+                          }
+                        },
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            Button(
+              child: const Text('Close'),
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSearchingOnline = false);
+      }
+    }
+  }
 
   Future<void> _save() async {
     if (_isSaving) return;
@@ -88,7 +172,8 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
     try {
       final libraryService = ref.read(libraryServiceProvider);
       final bookPath = widget.book.path;
-      final bookToSave = (bookPath != null
+      final bookToSave =
+          (bookPath != null
               ? await libraryService.getBookByPath(bookPath)
               : null) ??
           widget.book;
@@ -110,6 +195,10 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
         bookToSave.seriesIndex = null;
       }
 
+      if (_pendingCoverPath != null) {
+        bookToSave.coverPath = _pendingCoverPath;
+      }
+
       await libraryService.saveBook(bookToSave);
       if (mounted) Navigator.pop(context);
     } finally {
@@ -129,20 +218,45 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (widget.book.coverPath != null)
-                  Container(
-                    width: 100,
-                    height: 100,
-                    margin: const EdgeInsets.only(right: 16),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      image: DecorationImage(
-                        image: FileImage(File(widget.book.coverPath!)),
-                        fit: BoxFit.cover,
-                        onError: (exception, stackTrace) {},
+                Column(
+                  children: [
+                    Container(
+                      width: 100,
+                      height: 100,
+                      margin: const EdgeInsets.only(right: 16),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        color: FluentTheme.of(
+                          context,
+                        ).resources.subtleFillColorSecondary,
+                        image:
+                            (_pendingCoverPath ?? widget.book.coverPath) != null
+                            ? DecorationImage(
+                                image: FileImage(
+                                  File(
+                                    _pendingCoverPath ?? widget.book.coverPath!,
+                                  ),
+                                ),
+                                fit: BoxFit.cover,
+                                onError: (exception, stackTrace) {},
+                              )
+                            : null,
+                      ),
+                      child:
+                          (_pendingCoverPath ?? widget.book.coverPath) == null
+                          ? const Icon(FluentIcons.music_note, size: 32)
+                          : null,
+                    ),
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 16),
+                      child: Button(
+                        onPressed: _pickLocalCover,
+                        child: const Text('Change Cover'),
                       ),
                     ),
-                  ),
+                  ],
+                ),
                 Expanded(
                   child: Column(
                     children: [
@@ -249,6 +363,24 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
         ),
       ),
       actions: [
+        Button(
+          onPressed: _isSearchingOnline ? null : _searchOnline,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_isSearchingOnline)
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: ProgressRing(strokeWidth: 2),
+                )
+              else
+                const Icon(FluentIcons.globe, size: 12),
+              const SizedBox(width: 6),
+              const Text('Search Online'),
+            ],
+          ),
+        ),
         Button(
           child: const Text('Cancel'),
           onPressed: () => Navigator.pop(context),

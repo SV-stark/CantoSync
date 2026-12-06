@@ -8,6 +8,25 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'stats_service.g.dart';
 
+enum StatsTimeRange {
+  week('This Week', 7),
+  month('Last 30 Days', 30),
+  year('This Year', 365),
+  allTime('All Time', null);
+
+  const StatsTimeRange(this.label, this.days);
+  final String label;
+  final int? days;
+}
+
+@riverpod
+class StatsTimeRangeFilter extends _$StatsTimeRangeFilter {
+  @override
+  StatsTimeRange build() => StatsTimeRange.allTime;
+
+  void setRange(StatsTimeRange range) => state = range;
+}
+
 @Riverpod(keepAlive: true)
 ListeningStatsService listeningStatsService(Ref ref) {
   final isar = ref.watch(isarProvider);
@@ -17,7 +36,8 @@ ListeningStatsService listeningStatsService(Ref ref) {
 @riverpod
 Stream<ListeningStatsSummary> listeningStats(Ref ref) {
   final service = ref.watch(listeningStatsServiceProvider);
-  return service.watchStats();
+  final range = ref.watch(statsTimeRangeFilterProvider);
+  return service.watchStats(range: range);
 }
 
 class ListeningStatsSummary {
@@ -32,6 +52,7 @@ class ListeningStatsSummary {
     required this.averageListeningSpeed,
     required this.totalListeningSessions,
     required this.weeklyActivity,
+    this.todaySecondsListened = 0,
   });
   final double totalHoursListened;
   final int totalBooksCompleted;
@@ -43,13 +64,16 @@ class ListeningStatsSummary {
   final double averageListeningSpeed;
   final int totalListeningSessions;
   final Map<String, int> weeklyActivity;
+  final int todaySecondsListened;
 }
 
 class ListeningStatsService {
   ListeningStatsService(this._isar);
   final Isar _isar;
 
-  Stream<ListeningStatsSummary> watchStats() {
+  Stream<ListeningStatsSummary> watchStats({
+    StatsTimeRange range = StatsTimeRange.allTime,
+  }) {
     final dailyStream = _isar.dailyListeningStats.where().watch(
       fireImmediately: true,
     );
@@ -70,7 +94,13 @@ class ListeningStatsService {
         final speedPref = speeds.isNotEmpty
             ? speeds.first
             : ListeningSpeedPreference();
-        return _calculateStatsFromLists(daily, authors, books, speedPref);
+        return _calculateStatsFromLists(
+          daily,
+          authors,
+          books,
+          speedPref,
+          range: range,
+        );
       },
     );
   }
@@ -79,12 +109,23 @@ class ListeningStatsService {
     List<DailyListeningStats> dailyStats,
     List<AuthorStats> authorStats,
     List<BookCompletionStats> bookStats,
-    ListeningSpeedPreference speedPref,
-  ) {
+    ListeningSpeedPreference speedPref, {
+    StatsTimeRange range = StatsTimeRange.allTime,
+  }) {
+    final todayStr = _formatDate(DateTime.now());
+    int todaySeconds = 0;
+    for (final d in dailyStats) {
+      if (d.date == todayStr) {
+        todaySeconds += d.totalSecondsListened;
+      }
+    }
+
+    final scopedDaily = filterDailyStatsByRange(dailyStats, range);
+
     // Calculate totals
     double totalHours = 0;
     int totalSessions = 0;
-    for (final day in dailyStats) {
+    for (final day in scopedDaily) {
       totalHours += day.totalHours;
       totalSessions += day.listeningSessions;
     }
@@ -92,7 +133,7 @@ class ListeningStatsService {
     final completedBooks = bookStats.where((b) => b.isCompleted).length;
     final startedBooks = bookStats.length;
 
-    // Calculate streaks
+    // Calculate streaks from full dailyStats so streaks aren't clipped by filter
     final streaks = _calculateStreaks(dailyStats);
 
     // Get last 30 days
@@ -104,7 +145,7 @@ class ListeningStatsService {
     final topAuthors = sortedAuthors.take(5).toList();
 
     // Weekly activity
-    final weeklyActivity = _calculateWeeklyActivity(dailyStats);
+    final weeklyActivity = _calculateWeeklyActivity(scopedDaily);
 
     return ListeningStatsSummary(
       totalHoursListened: totalHours,
@@ -117,6 +158,7 @@ class ListeningStatsService {
       averageListeningSpeed: speedPref.averageSpeed,
       totalListeningSessions: totalSessions,
       weeklyActivity: weeklyActivity,
+      todaySecondsListened: todaySeconds,
     );
   }
 
@@ -214,7 +256,8 @@ class ListeningStatsService {
     }
 
     for (final stat in stats) {
-      final date = DateTime.parse(stat.date);
+      final date = DateTime.tryParse(stat.date);
+      if (date == null) continue;
       final dayName = days[date.weekday - 1];
       activity[dayName] = (activity[dayName] ?? 0) + stat.totalSecondsListened;
     }
@@ -222,11 +265,13 @@ class ListeningStatsService {
     return activity;
   }
 
-  Map<String, int> calculateStreaksForTesting(List<DailyListeningStats> stats) =>
-      _calculateStreaks(stats);
+  Map<String, int> calculateStreaksForTesting(
+    List<DailyListeningStats> stats,
+  ) => _calculateStreaks(stats);
 
-  Map<String, int> calculateWeeklyActivityForTesting(List<DailyListeningStats> stats) =>
-      _calculateWeeklyActivity(stats);
+  Map<String, int> calculateWeeklyActivityForTesting(
+    List<DailyListeningStats> stats,
+  ) => _calculateWeeklyActivity(stats);
 
   String _formatDate(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -320,7 +365,10 @@ class ListeningStatsService {
     final today = _formatDate(DateTime.now());
     await _isar.writeTxn(() async {
       final dailyStats =
-          await _isar.dailyListeningStats.filter().dateEqualTo(today).findFirst() ??
+          await _isar.dailyListeningStats
+              .filter()
+              .dateEqualTo(today)
+              .findFirst() ??
           DailyListeningStats(date: today);
       dailyStats.listeningSessions++;
       await _isar.dailyListeningStats.put(dailyStats);
@@ -388,7 +436,8 @@ Map<double, int> parseSpeedUsageJson(String? jsonString) {
   try {
     final Map<String, dynamic> decoded = json.decode(jsonString);
     return decoded.map(
-      (key, value) => MapEntry(double.parse(key.toString()), (value as num).toInt()),
+      (key, value) =>
+          MapEntry(double.parse(key.toString()), (value as num).toInt()),
     );
   } catch (_) {
     return {};
@@ -410,4 +459,24 @@ double calculateWeightedAverageSpeed(
     return weightedSum / totalWeight;
   }
   return currentAverage;
+}
+
+List<DailyListeningStats> filterDailyStatsByRange(
+  List<DailyListeningStats> stats,
+  StatsTimeRange range, {
+  DateTime? now,
+}) {
+  final days = range.days;
+  if (days == null) return stats;
+  final refDate = now ?? DateTime.now();
+  final cutoff = DateTime(
+    refDate.year,
+    refDate.month,
+    refDate.day,
+  ).subtract(Duration(days: days - 1));
+  return stats.where((s) {
+    final parsed = DateTime.tryParse(s.date);
+    if (parsed == null) return false;
+    return !parsed.isBefore(cutoff);
+  }).toList();
 }

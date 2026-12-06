@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:metadata_audio/metadata_audio.dart' hide Chapter;
 import 'package:path/path.dart' as p;
+import 'package:canto_sync/core/services/app_settings_service.dart';
 import 'package:canto_sync/core/services/media_service.dart';
 import 'package:canto_sync/core/utils/logger.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
@@ -38,6 +39,7 @@ class PlaybackSyncService {
   StreamSubscription? _subscription;
   StreamSubscription? _completedSubscription;
   StreamSubscription? _chaptersSubscription;
+  StreamSubscription? _playingSubscription;
   String? _currentPath;
   Timer? _debounceTimer;
   Timer? _statsTimer;
@@ -47,6 +49,8 @@ class PlaybackSyncService {
   Book? _currentBook;
   int _sessionSeconds = 0;
   bool _wasPlaying = false;
+  bool _lastObservedPlaying = false;
+  DateTime? _pausedAt;
 
   /// Flushes any accumulated but unrecorded stats seconds. Called when
   /// playback pauses so short sessions are not lost.
@@ -79,6 +83,29 @@ class PlaybackSyncService {
           _mediaService.currentIndex,
         );
       }
+    });
+
+    _playingSubscription = _mediaService.playingStream.listen((playing) {
+      if (!playing && _lastObservedPlaying) {
+        _pausedAt = DateTime.now();
+      } else if (playing && !_lastObservedPlaying) {
+        final pausedAt = _pausedAt;
+        _pausedAt = null;
+        if (pausedAt != null && _currentBook != null) {
+          final settings = _ref.read(appSettingsProvider);
+          if (settings.smartRewindEnabled &&
+              DateTime.now().difference(pausedAt) >=
+                  const Duration(minutes: 5)) {
+            final target =
+                _mediaService.position -
+                Duration(seconds: settings.smartRewindSeconds);
+            unawaited(
+              _mediaService.seek(target.isNegative ? Duration.zero : target),
+            );
+          }
+        }
+      }
+      _lastObservedPlaying = playing;
     });
 
     // Stats sampling timer: ticks every 10s, records every 30s of playback.
@@ -160,19 +187,15 @@ class PlaybackSyncService {
     final audioFiles = book.audioFiles ?? const <String>[];
     final playlistLength = audioFiles.isEmpty ? 1 : audioFiles.length;
     final currentIndex = _mediaService.currentIndex;
-    final isLastItem =
-        playlistLength <= 1 || currentIndex >= playlistLength - 1;
-    if (!isLastItem) return false;
-
-    final total = book.durationSeconds;
-    if (total == null || total <= 0) return true;
 
     final files = book.filesMetadata;
     final maxIndex = (files != null && files.isNotEmpty) ? files.length - 1 : 0;
     final trackIndex = currentIndex.clamp(0, maxIndex);
 
     final livePosition = _mediaService.position.inMilliseconds / 1000.0;
-    double position = livePosition > 0 ? livePosition : (book.positionSeconds ?? 0);
+    double position = livePosition > 0
+        ? livePosition
+        : (book.positionSeconds ?? 0);
     if (files != null && files.length > 1) {
       double cumulative = 0;
       for (var i = 0; i < trackIndex && i < files.length; i++) {
@@ -181,7 +204,17 @@ class PlaybackSyncService {
       position += cumulative;
     }
 
-    return (position / total) >= AppConstants.bookCompletionThreshold;
+    final dbTotal = book.durationSeconds;
+    final total = (dbTotal != null && dbTotal > 0)
+        ? dbTotal
+        : (_mediaService.duration.inMilliseconds / 1000.0);
+
+    return isBookPositionFinished(
+      currentIndex: currentIndex,
+      playlistLength: playlistLength,
+      globalPositionSeconds: position,
+      totalDurationSeconds: total,
+    );
   }
 
   void setCurrentPath(String? path) {
@@ -205,15 +238,31 @@ class PlaybackSyncService {
     }
   }
 
-  /// Marks current book as completed in stats
+  /// Marks current book as completed in stats and auto-plays next in series
+  /// if enabled in settings.
   Future<void> onPlaybackCompleted() async {
-    if (_currentBook == null) return;
+    final finishedBook = _currentBook;
+    if (finishedBook == null) return;
 
     try {
       final statsService = _ref.read(listeningStatsServiceProvider);
-      await statsService.markBookAsCompleted(_currentBook!);
+      await statsService.markBookAsCompleted(finishedBook);
     } catch (e, stack) {
       logger.e('Error marking book as completed', error: e, stackTrace: stack);
+    }
+
+    final settings = _ref.read(appSettingsProvider);
+    if (settings.autoPlayNextInSeries &&
+        finishedBook.series != null &&
+        finishedBook.series!.isNotEmpty &&
+        finishedBook.seriesIndex != null) {
+      final nextBook = await _libraryService.getNextBookInSeries(
+        finishedBook.series!,
+        finishedBook.seriesIndex!,
+      );
+      if (nextBook?.path != null && _currentPath == finishedBook.path) {
+        unawaited(resumeBook(nextBook!.path!));
+      }
     }
   }
 
@@ -227,14 +276,15 @@ class PlaybackSyncService {
     if (_pendingSave && _currentPath != null) {
       unawaited(_performSave());
     }
+    // Clear _currentBook immediately so _statsTimer cannot attribute ticks to
+    // the previous book while the new book's metadata/media are loading.
+    _currentBook = null;
+    _pausedAt = null;
 
     _currentPath = path;
     _ref.read(currentBookPathProvider.notifier).update(path);
 
     // Find book to get last position and metadata
-    String? title;
-    String? author;
-    String? album;
     double? lastPosition;
     List<String>? audioFiles;
     bool isDirectory = false;
@@ -244,9 +294,6 @@ class PlaybackSyncService {
     if (generation != _resumeGeneration) return;
     if (book != null) {
       _currentBook = book;
-      title = book.title;
-      author = book.author;
-      album = book.album;
       lastPosition = book.positionSeconds;
       audioFiles = book.audioFiles;
       isDirectory = book.isDirectory ?? false;
@@ -327,7 +374,8 @@ class PlaybackSyncService {
             }
           }
 
-          final metadataList = bookObj?.filesMetadata ??
+          final metadataList =
+              bookObj?.filesMetadata ??
               fileDataList
                   .map(
                     (d) => FileMetadata(
@@ -337,8 +385,9 @@ class PlaybackSyncService {
                     ),
                   )
                   .toList();
-          final (builtChapters, builtTotalDuration) =
-              buildMultiFileChapters(metadataList);
+          final (builtChapters, builtTotalDuration) = buildMultiFileChapters(
+            metadataList,
+          );
           chapters.addAll(builtChapters);
           totalDurationSeconds += builtTotalDuration;
         } catch (e, stack) {
@@ -351,9 +400,6 @@ class PlaybackSyncService {
 
         await _mediaService.open(
           audioFiles,
-          title: title,
-          artist: author,
-          album: album,
           chapters: chapters,
           totalDuration: totalDurationSeconds > 0
               ? Duration(milliseconds: (totalDurationSeconds * 1000).toInt())
@@ -368,31 +414,19 @@ class PlaybackSyncService {
           if (generation != _resumeGeneration) return;
         }
 
-        // Fix: Also seek to last position within the track for multi-file books
         if (lastPosition != null && lastPosition > 0.1) {
-          await Future.delayed(const Duration(milliseconds: 500));
-          if (generation != _resumeGeneration) return;
-          try {
-            await _mediaService.seek(
-              Duration(milliseconds: (lastPosition * 1000).toInt()),
-            );
-          } catch (e, stack) {
-            logger.e(
-              'Error seeking multi-file book during resume',
-              error: e,
-              stackTrace: stack,
-            );
-          }
+          await _waitForTrackReadyAndSeek(
+            Duration(milliseconds: (lastPosition * 1000).toInt()),
+            generation,
+          );
         }
+        await _applyPerBookPlaybackPrefs(book, generation);
         return;
       }
     }
 
     await _mediaService.open(
       (audioFiles != null && audioFiles.isNotEmpty) ? audioFiles.first : path,
-      title: title,
-      artist: author,
-      album: album,
       chapters:
           (book?.internalChapters != null && book!.internalChapters!.isNotEmpty)
           ? book.internalChapters!
@@ -408,15 +442,69 @@ class PlaybackSyncService {
     );
 
     if (lastPosition != null && lastPosition > 0.1) {
-      await Future.delayed(const Duration(milliseconds: 500));
-      if (generation != _resumeGeneration) return;
-      try {
-        await _mediaService.seek(
-          Duration(milliseconds: (lastPosition * 1000).toInt()),
-        );
-      } catch (e, stack) {
-        logger.e('Error seeking during resume', error: e, stackTrace: stack);
+      await _waitForTrackReadyAndSeek(
+        Duration(milliseconds: (lastPosition * 1000).toInt()),
+        generation,
+      );
+    }
+    await _applyPerBookPlaybackPrefs(book, generation);
+  }
+
+  Future<void> _applyPerBookPlaybackPrefs(Book? book, int generation) async {
+    if (generation != _resumeGeneration || _mediaService.isDisposed) return;
+    final settings = _ref.read(appSettingsProvider);
+    final speed = book?.preferredSpeed ?? 1.0;
+    await _mediaService.setRate(speed);
+
+    final presetIdx = book?.preferredPresetIndex;
+    final preset =
+        (presetIdx != null &&
+            presetIdx >= 0 &&
+            presetIdx < AudioPreset.values.length)
+        ? AudioPreset.values[presetIdx]
+        : settings.audioPreset;
+    await _mediaService.setAudioFilter(preset.filter);
+  }
+
+  Future<void> setBookSpeed(double speed) async {
+    final rounded = ((speed * 100).round() / 100.0).clamp(0.5, 3.0);
+    await _mediaService.setRate(rounded);
+    final path = _currentPath;
+    if (path != null) {
+      _currentBook?.preferredSpeed = rounded;
+      await _libraryService.saveBookPlaybackPrefs(path, speed: rounded);
+    }
+  }
+
+  Future<void> setBookAudioPreset(AudioPreset preset) async {
+    await _mediaService.setAudioFilter(preset.filter);
+    final path = _currentPath;
+    if (path != null) {
+      _currentBook?.preferredPresetIndex = preset.index;
+      await _libraryService.saveBookPlaybackPrefs(
+        path,
+        presetIndex: preset.index,
+      );
+    }
+  }
+
+  Future<void> _waitForTrackReadyAndSeek(
+    Duration target,
+    int generation,
+  ) async {
+    try {
+      if (_mediaService.duration <= Duration.zero) {
+        await _mediaService.durationStream
+            .firstWhere((d) => d > Duration.zero)
+            .timeout(
+              const Duration(seconds: 3),
+              onTimeout: () => Duration.zero,
+            );
       }
+      if (generation != _resumeGeneration || _mediaService.isDisposed) return;
+      await _mediaService.seek(target);
+    } catch (e, stack) {
+      logger.e('Error seeking during resume', error: e, stackTrace: stack);
     }
   }
 
@@ -459,11 +547,14 @@ class PlaybackSyncService {
     _subscription?.cancel();
     _completedSubscription?.cancel();
     _chaptersSubscription?.cancel();
+    _playingSubscription?.cancel();
     _debounceTimer?.cancel();
     _statsTimer?.cancel();
 
-    // Record any pending stats time
-    _flushPendingStats();
+    // Record any pending stats time (best-effort; container may be tearing down)
+    try {
+      _flushPendingStats();
+    } catch (_) {}
 
     if (_pendingSave && _currentPath != null) {
       // Best effort save on dispose
@@ -476,6 +567,19 @@ class PlaybackSyncService {
       );
     }
   }
+}
+
+bool isBookPositionFinished({
+  required int currentIndex,
+  required int playlistLength,
+  required double globalPositionSeconds,
+  required double totalDurationSeconds,
+}) {
+  final isLastItem = playlistLength <= 1 || currentIndex >= playlistLength - 1;
+  if (!isLastItem) return false;
+  if (totalDurationSeconds <= 0) return false;
+  return (globalPositionSeconds / totalDurationSeconds) >=
+      AppConstants.bookCompletionThreshold;
 }
 
 (List<Chapter> chapters, double totalDuration) buildMultiFileChapters(
@@ -495,9 +599,7 @@ class PlaybackSyncService {
     final start = currentStartTime;
     if (duration != null) {
       final end = currentStartTime + duration;
-      chapters.add(
-        Chapter(title: title, startTime: start, endTime: end),
-      );
+      chapters.add(Chapter(title: title, startTime: start, endTime: end));
       currentStartTime = end;
       totalDuration += duration;
     } else {

@@ -8,6 +8,7 @@ import 'package:metadata_audio/metadata_audio.dart' hide Chapter;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart';
+import 'package:canto_sync/core/constants/app_constants.dart';
 import 'package:canto_sync/core/data/isar_provider.dart';
 import 'package:canto_sync/core/services/app_settings_service.dart';
 import 'package:canto_sync/core/utils/logger.dart';
@@ -19,7 +20,9 @@ part 'library_service.g.dart';
 @Riverpod(keepAlive: true)
 LibraryService libraryService(Ref ref) {
   final isarInstance = ref.watch(isarProvider);
-  return LibraryService(isarInstance, ref);
+  final service = LibraryService(isarInstance, ref);
+  ref.onDispose(() => service.dispose());
+  return service;
 }
 
 @riverpod
@@ -47,12 +50,72 @@ class LibraryCollectionFilter extends _$LibraryCollectionFilter {
   void setFilter(String? collection) => state = collection;
 }
 
+enum LibrarySortOption {
+  recent('Recently Played'),
+  title('Title (A–Z)'),
+  author('Author (A–Z)'),
+  progress('Progress');
+
+  const LibrarySortOption(this.label);
+  final String label;
+}
+
+enum LibraryStatusFilter {
+  all('All Books'),
+  inProgress('In Progress'),
+  finished('Finished'),
+  unstarted('Unstarted');
+
+  const LibraryStatusFilter(this.label);
+  final String label;
+}
+
+@riverpod
+class LibrarySortMode extends _$LibrarySortMode {
+  @override
+  LibrarySortOption build() => LibrarySortOption.recent;
+
+  void setSort(LibrarySortOption option) => state = option;
+}
+
+@riverpod
+class LibraryStatusFilterMode extends _$LibraryStatusFilterMode {
+  @override
+  LibraryStatusFilter build() => LibraryStatusFilter.all;
+
+  void setStatus(LibraryStatusFilter filter) => state = filter;
+}
+
+double calculateBookProgress(Book book) {
+  final dur = book.durationSeconds ?? 0;
+  if (dur <= 0) return 0.0;
+  final pos = book.positionSeconds ?? 0;
+  if (book.audioFiles != null &&
+      book.audioFiles!.length > 1 &&
+      book.filesMetadata != null &&
+      book.filesMetadata!.isNotEmpty) {
+    final trackIndex = (book.lastTrackIndex ?? 0).clamp(
+      0,
+      book.filesMetadata!.length - 1,
+    );
+    double cumulativeBefore = 0;
+    for (int i = 0; i < trackIndex; i++) {
+      cumulativeBefore += book.filesMetadata![i].duration ?? 0;
+    }
+    final effectivePos = cumulativeBefore + pos;
+    return (effectivePos / dur).clamp(0.0, 1.0);
+  }
+  return (pos / dur).clamp(0.0, 1.0);
+}
+
 List<Book> filterBooks(
   List<Book> books,
   String query,
-  String? collectionFilter,
-) {
-  var filteredBooks = books;
+  String? collectionFilter, {
+  LibraryStatusFilter statusFilter = LibraryStatusFilter.all,
+  LibrarySortOption sortOption = LibrarySortOption.recent,
+}) {
+  var filteredBooks = List<Book>.from(books);
 
   if (collectionFilter != null) {
     filteredBooks = filteredBooks
@@ -60,35 +123,85 @@ List<Book> filterBooks(
         .toList();
   }
 
+  if (statusFilter != LibraryStatusFilter.all) {
+    filteredBooks = filteredBooks.where((book) {
+      final p = calculateBookProgress(book);
+      switch (statusFilter) {
+        case LibraryStatusFilter.all:
+          return true;
+        case LibraryStatusFilter.inProgress:
+          return p > 0 && p < AppConstants.bookCompletionThreshold;
+        case LibraryStatusFilter.finished:
+          return p >= AppConstants.bookCompletionThreshold;
+        case LibraryStatusFilter.unstarted:
+          return p <= 0;
+      }
+    }).toList();
+  }
+
   final trimmed = query.toLowerCase();
-  if (trimmed.isEmpty) return filteredBooks;
-  return filteredBooks.where((book) {
-    final title = book.title?.toLowerCase() ?? '';
-    final author = book.author?.toLowerCase() ?? '';
-    final narrator = book.narrator?.toLowerCase() ?? '';
-    final album = book.album?.toLowerCase() ?? '';
-    final series = book.series?.toLowerCase() ?? '';
-    final description = book.description?.toLowerCase() ?? '';
-    return title.contains(trimmed) ||
-        author.contains(trimmed) ||
-        narrator.contains(trimmed) ||
-        album.contains(trimmed) ||
-        series.contains(trimmed) ||
-        description.contains(trimmed);
-  }).toList();
+  if (trimmed.isNotEmpty) {
+    filteredBooks = filteredBooks.where((book) {
+      final title = book.title?.toLowerCase() ?? '';
+      final author = book.author?.toLowerCase() ?? '';
+      final narrator = book.narrator?.toLowerCase() ?? '';
+      final album = book.album?.toLowerCase() ?? '';
+      final series = book.series?.toLowerCase() ?? '';
+      final description = book.description?.toLowerCase() ?? '';
+      return title.contains(trimmed) ||
+          author.contains(trimmed) ||
+          narrator.contains(trimmed) ||
+          album.contains(trimmed) ||
+          series.contains(trimmed) ||
+          description.contains(trimmed);
+    }).toList();
+  }
+
+  filteredBooks.sort((a, b) {
+    switch (sortOption) {
+      case LibrarySortOption.recent:
+        return (b.lastPlayed ?? DateTime(0)).compareTo(
+          a.lastPlayed ?? DateTime(0),
+        );
+      case LibrarySortOption.title:
+        return (a.title ?? '').toLowerCase().compareTo(
+          (b.title ?? '').toLowerCase(),
+        );
+      case LibrarySortOption.author:
+        final cmp = (a.author ?? '').toLowerCase().compareTo(
+          (b.author ?? '').toLowerCase(),
+        );
+        if (cmp != 0) return cmp;
+        return (a.title ?? '').toLowerCase().compareTo(
+          (b.title ?? '').toLowerCase(),
+        );
+      case LibrarySortOption.progress:
+        return calculateBookProgress(b).compareTo(calculateBookProgress(a));
+    }
+  });
+
+  return filteredBooks;
 }
 
-/// Returns a stream of books filtered by search query and collection.
+/// Returns a stream of books filtered by search query, collection, status, and sort.
 /// Note: Riverpod automatically wraps this Stream in an [AsyncValue].
 @riverpod
 Stream<List<Book>> libraryBooks(Ref ref) {
   final service = ref.watch(libraryServiceProvider);
   final searchQuery = ref.watch(librarySearchQueryProvider);
   final collectionFilter = ref.watch(libraryCollectionFilterProvider);
+  final statusFilter = ref.watch(libraryStatusFilterModeProvider);
+  final sortOption = ref.watch(librarySortModeProvider);
 
-  return service
-      .listenToBooks()
-      .map((books) => filterBooks(books, searchQuery, collectionFilter));
+  return service.listenToBooks().map(
+    (books) => filterBooks(
+      books,
+      searchQuery,
+      collectionFilter,
+      statusFilter: statusFilter,
+      sortOption: sortOption,
+    ),
+  );
 }
 
 @riverpod
@@ -123,6 +236,22 @@ Stream<List<String>> libraryCollections(Ref ref) {
       }
     }
     return collections.toList()..sort();
+  });
+}
+
+@riverpod
+Stream<({int total, Map<String, int> counts})> libraryCollectionCounts(
+  Ref ref,
+) {
+  final service = ref.watch(libraryServiceProvider);
+  return service.listenToBooks().map((books) {
+    final counts = <String, int>{};
+    for (final book in books) {
+      for (final col in book.collections ?? const <String>[]) {
+        counts[col] = (counts[col] ?? 0) + 1;
+      }
+    }
+    return (total: books.length, counts: counts);
   });
 }
 
@@ -189,7 +318,15 @@ Future<void> _deleteCachedCovers(Iterable<String> coverPaths) async {
 }
 
 Future<Map<String, List<String>>> performFileScan(String path) async {
-  final audioExtensions = {'.mp3', '.m4b', '.m4a', '.flac', '.ogg', '.wav', '.opus'};
+  final audioExtensions = {
+    '.mp3',
+    '.m4b',
+    '.m4a',
+    '.flac',
+    '.ogg',
+    '.wav',
+    '.opus',
+  };
   final Map<String, List<String>> groups = {};
 
   final file = File(path);
@@ -204,9 +341,11 @@ Future<Map<String, List<String>>> performFileScan(String path) async {
   final dir = Directory(path);
   if (!await dir.exists()) return {};
 
-  await for (final entity in dir
-      .list(recursive: true, followLinks: false)
-      .handleError((Object error, StackTrace stackTrace) {
+  await for (final entity
+      in dir.list(recursive: true, followLinks: false).handleError((
+        Object error,
+        StackTrace stackTrace,
+      ) {
         logger.w('Skipping inaccessible entry during scan: $error');
       })) {
     if (entity is File) {
@@ -225,6 +364,63 @@ class LibraryService {
   final Isar _isar;
   final Ref _ref;
   Future<void>? _rescanFuture;
+  final List<StreamSubscription<FileSystemEvent>> _watchSubscriptions = [];
+  Timer? _watchDebounce;
+
+  static const _audioExtensions = {
+    '.mp3',
+    '.m4b',
+    '.m4a',
+    '.flac',
+    '.ogg',
+    '.wav',
+    '.opus',
+  };
+
+  Future<void> startWatchingLibraries() async {
+    await stopWatchingLibraries();
+    final paths = _ref.read(appSettingsProvider).libraryPaths;
+    for (final path in paths) {
+      final dir = Directory(path);
+      if (!await dir.exists()) continue;
+      try {
+        final sub = dir
+            .watch(recursive: true)
+            .listen(
+              (event) {
+                final ext = p.extension(event.path).toLowerCase();
+                if (_audioExtensions.contains(ext) ||
+                    event is FileSystemDeleteEvent ||
+                    event is FileSystemMoveEvent) {
+                  _watchDebounce?.cancel();
+                  _watchDebounce = Timer(const Duration(seconds: 2), () {
+                    unawaited(rescanLibraries());
+                  });
+                }
+              },
+              onError: (Object error) {
+                logger.w('Folder watcher error for $path: $error');
+              },
+            );
+        _watchSubscriptions.add(sub);
+      } catch (e) {
+        logger.w('Could not watch directory $path: $e');
+      }
+    }
+  }
+
+  Future<void> stopWatchingLibraries() async {
+    _watchDebounce?.cancel();
+    _watchDebounce = null;
+    for (final sub in _watchSubscriptions) {
+      await sub.cancel();
+    }
+    _watchSubscriptions.clear();
+  }
+
+  void dispose() {
+    unawaited(stopWatchingLibraries());
+  }
 
   Future<List<Book>> getAllBooks() async {
     return _isar.books.where().findAll();
@@ -244,7 +440,10 @@ class LibraryService {
   ///
   /// Re-reads the row inside the transaction instead of writing a caller-held
   /// snapshot, so a concurrent progress update is not clobbered.
-  Future<void> saveChapters(String? path, List<ChapterMetadata> chapters) async {
+  Future<void> saveChapters(
+    String? path,
+    List<ChapterMetadata> chapters,
+  ) async {
     if (path == null || chapters.isEmpty) return;
     await _isar.writeTxn(() async {
       final book = await _isar.books.where().pathEqualTo(path).findFirst();
@@ -254,7 +453,9 @@ class LibraryService {
     });
   }
 
-  Future<void> _deleteUnreferencedCovers(Iterable<String> candidatePaths) async {
+  Future<void> _deleteUnreferencedCovers(
+    Iterable<String> candidatePaths,
+  ) async {
     final uniqueCandidates = candidatePaths.toSet();
     if (uniqueCandidates.isEmpty) return;
 
@@ -304,10 +505,14 @@ class LibraryService {
     });
   }
 
-  Future<void> removeBookFromCollection(String path, String collectionName) async {
+  Future<void> removeBookFromCollection(
+    String path,
+    String collectionName,
+  ) async {
     await _isar.writeTxn(() async {
       final book = await _isar.books.where().pathEqualTo(path).findFirst();
-      if (book == null || !(book.collections?.contains(collectionName) ?? false)) {
+      if (book == null ||
+          !(book.collections?.contains(collectionName) ?? false)) {
         return;
       }
       final collections = List<String>.from(book.collections!);
@@ -353,9 +558,12 @@ class LibraryService {
     // No probe Player is created here: metadata is read via parseFile in
     // isolates, so the native handle was allocated and never used.
     final Set<String> allFoundBookPaths = {};
+    final availableLibraries = <String, bool>{};
 
     for (final path in libraryPaths) {
-      if (await Directory(path).exists()) {
+      final exists = await Directory(path).exists();
+      availableLibraries[path] = exists;
+      if (exists) {
         final found = await _scanDirectory(path);
         allFoundBookPaths.addAll(found);
       } else {
@@ -396,7 +604,7 @@ class LibraryService {
       );
       // Only prune from a library that is actually mounted: an offline drive
       // must not delete the whole library from the database.
-      final isLibAvailable = await Directory(libPath).exists();
+      final isLibAvailable = availableLibraries[libPath] ?? false;
       if (isLibAvailable && !allFoundBookPaths.contains(bookPath)) {
         idsToRemove.add(book.id);
       }
@@ -421,57 +629,68 @@ class LibraryService {
   }
 
   Future<void> _updateSeriesIndices() async {
-    await _isar.writeTxn(() async {
-      final books = await _isar.books.where().findAll();
-      final Map<String, List<Book>> seriesGroups = {};
-      for (var b in books) {
-        if (b.series != null && b.series!.isNotEmpty) {
-          seriesGroups.putIfAbsent(b.series!, () => []).add(b);
+    final books = await _isar.books.where().findAll();
+    final Map<String, List<Book>> seriesGroups = {};
+    for (var b in books) {
+      if (b.series != null && b.series!.isNotEmpty) {
+        seriesGroups.putIfAbsent(b.series!, () => []).add(b);
+      }
+    }
+
+    final updatedBooks = <Book>[];
+    for (var entry in seriesGroups.entries) {
+      final seriesBooks = entry.value;
+      // Order by explicit index first, then title. Books with no index sort
+      // LAST (not first) so that appending a newly-discovered title to an
+      // existing series yields the next sequential number rather than
+      // colliding with the volumes the user already numbered.
+      seriesBooks.sort((a, b) {
+        if (a.seriesIndex != null && b.seriesIndex != null) {
+          return a.seriesIndex!.compareTo(b.seriesIndex!);
+        }
+        if (a.seriesIndex != null) return -1;
+        if (b.seriesIndex != null) return 1;
+        return (a.title ?? '').compareTo(b.title ?? '');
+      });
+
+      // Number from the highest existing index so explicit user-set values
+      // are preserved and only gaps at the tail get filled in.
+      var next = 1;
+      for (final book in seriesBooks) {
+        if (book.seriesIndex != null) {
+          next = book.seriesIndex! + 1;
+        } else {
+          book.seriesIndex = next;
+          next++;
+          updatedBooks.add(book);
         }
       }
+    }
 
-      final updatedBooks = <Book>[];
-      for (var entry in seriesGroups.entries) {
-        final seriesBooks = entry.value;
-        // Order by explicit index first, then title. Books with no index sort
-        // LAST (not first) so that appending a newly-discovered title to an
-        // existing series yields the next sequential number rather than
-        // colliding with the volumes the user already numbered.
-        seriesBooks.sort((a, b) {
-          if (a.seriesIndex != null && b.seriesIndex != null) {
-            return a.seriesIndex!.compareTo(b.seriesIndex!);
-          }
-          if (a.seriesIndex != null) return -1;
-          if (b.seriesIndex != null) return 1;
-          return (a.title ?? '').compareTo(b.title ?? '');
-        });
-
-        // Number from the highest existing index so explicit user-set values
-        // are preserved and only gaps at the tail get filled in.
-        var next = 1;
-        for (final book in seriesBooks) {
-          if (book.seriesIndex != null) {
-            next = book.seriesIndex! + 1;
-          } else {
-            book.seriesIndex = next;
-            next++;
-            updatedBooks.add(book);
-          }
-        }
-      }
-
-      if (updatedBooks.isNotEmpty) {
+    if (updatedBooks.isNotEmpty) {
+      await _isar.writeTxn(() async {
         await _isar.books.putAll(updatedBooks);
-      }
-    });
+      });
+    }
   }
 
-  Future<List<String>> scanDirectory(String path, {bool forceUpdate = false}) async {
+  Future<List<String>> scanDirectory(
+    String path, {
+    bool forceUpdate = false,
+  }) async {
     return _scanDirectory(path, forceUpdate: forceUpdate);
   }
 
   Future<void> importSingleFile(String filePath) async {
-    const audioExtensions = {'.mp3', '.m4b', '.m4a', '.flac', '.ogg', '.wav', '.opus'};
+    const audioExtensions = {
+      '.mp3',
+      '.m4b',
+      '.m4a',
+      '.flac',
+      '.ogg',
+      '.wav',
+      '.opus',
+    };
     final ext = p.extension(filePath).toLowerCase();
     if (!audioExtensions.contains(ext)) return;
     if (!await File(filePath).exists()) return;
@@ -561,9 +780,7 @@ class LibraryService {
       final images = entities
           .whereType<File>()
           .where(
-            (f) => imageExtensions.contains(
-              p.extension(f.path).toLowerCase(),
-            ),
+            (f) => imageExtensions.contains(p.extension(f.path).toLowerCase()),
           )
           .toList();
       if (images.length == 1) return images.first.path;
@@ -573,7 +790,10 @@ class LibraryService {
     return null;
   }
 
-  Future<List<String>> _scanDirectory(String path, {bool forceUpdate = false}) async {
+  Future<List<String>> _scanDirectory(
+    String path, {
+    bool forceUpdate = false,
+  }) async {
     final groups = await Isolate.run(() => performFileScan(path));
     final List<String> foundBookPaths = [];
 
@@ -706,9 +926,7 @@ class LibraryService {
             ChapterMetadata(
               title: chapter.title,
               startTime: chapter.start / timeScale,
-              endTime: chapter.end != null
-                  ? chapter.end! / timeScale
-                  : null,
+              endTime: chapter.end != null ? chapter.end! / timeScale : null,
               coverPath: chapterCoverPath,
             ),
           );
@@ -722,14 +940,33 @@ class LibraryService {
           metadata.common.longDescription?.toString() ??
           metadata.common.description?.toString();
 
-      if (audioFiles != null) {
+      if (!isDirectory && audioFiles != null && audioFiles.length == 1) {
+        // Single-file import already parsed metadata above; avoid re-parsing.
+        final singleDuration = metadata.format.duration;
+        if (singleDuration != null) {
+          duration = singleDuration;
+        }
+        fileMetaList.add(
+          FileMetadata(
+            path: audioFiles.first,
+            title:
+                title ??
+                _cleanMetadataString(
+                  p.basenameWithoutExtension(audioFiles.first),
+                ),
+            duration: singleDuration,
+          ),
+        );
+      } else if (audioFiles != null) {
         // Process in bounded chunks of 8 concurrent isolates to prevent isolate thrashing
         const chunkSize = 8;
         final results = <FileMetadata>[];
         for (var i = 0; i < audioFiles.length; i += chunkSize) {
           final chunk = audioFiles.sublist(
             i,
-            i + chunkSize > audioFiles.length ? audioFiles.length : i + chunkSize,
+            i + chunkSize > audioFiles.length
+                ? audioFiles.length
+                : i + chunkSize,
           );
           final chunkResults = await Future.wait(
             chunk.map(
@@ -1008,5 +1245,114 @@ class LibraryService {
 
     return idsToRemove.length;
   }
-}
 
+  Future<Book?> getNextBookInSeries(String series, int currentIndex) async {
+    final books = await _isar.books.filter().seriesEqualTo(series).findAll();
+    books.sort((a, b) => (a.seriesIndex ?? 0).compareTo(b.seriesIndex ?? 0));
+    for (final b in books) {
+      if ((b.seriesIndex ?? 0) > currentIndex) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  Future<void> saveBookPlaybackPrefs(
+    String path, {
+    double? speed,
+    int? presetIndex,
+  }) async {
+    await _isar.writeTxn(() async {
+      final book = await _isar.books.where().pathEqualTo(path).findFirst();
+      if (book == null) return;
+      if (speed != null) book.preferredSpeed = speed;
+      if (presetIndex != null) book.preferredPresetIndex = presetIndex;
+      await _isar.books.put(book);
+    });
+  }
+
+  Future<void> batchAddToCollection(
+    List<String> paths,
+    String collectionName,
+  ) async {
+    if (paths.isEmpty || collectionName.trim().isEmpty) return;
+    final trimmed = collectionName.trim();
+    await _isar.writeTxn(() async {
+      final updated = <Book>[];
+      for (final path in paths) {
+        final book = await _isar.books.where().pathEqualTo(path).findFirst();
+        if (book == null) continue;
+        final cols = List<String>.from(book.collections ?? []);
+        if (!cols.contains(trimmed)) {
+          cols.add(trimmed);
+          book.collections = cols;
+          updated.add(book);
+        }
+      }
+      if (updated.isNotEmpty) {
+        await _isar.books.putAll(updated);
+      }
+    });
+  }
+
+  Future<void> batchSetSeries(List<String> paths, String seriesName) async {
+    if (paths.isEmpty) return;
+    final trimmed = seriesName.trim();
+    await _isar.writeTxn(() async {
+      final updated = <Book>[];
+      for (var i = 0; i < paths.length; i++) {
+        final book = await _isar.books
+            .where()
+            .pathEqualTo(paths[i])
+            .findFirst();
+        if (book == null) continue;
+        book.series = trimmed.isEmpty ? null : trimmed;
+        book.seriesIndex = trimmed.isEmpty ? null : i + 1;
+        updated.add(book);
+      }
+      if (updated.isNotEmpty) {
+        await _isar.books.putAll(updated);
+      }
+    });
+  }
+
+  Future<void> batchMarkFinished(List<String> paths) async {
+    if (paths.isEmpty) return;
+    await _isar.writeTxn(() async {
+      final updated = <Book>[];
+      for (final path in paths) {
+        final book = await _isar.books.where().pathEqualTo(path).findFirst();
+        if (book == null) continue;
+        if (book.audioFiles != null && book.audioFiles!.length > 1) {
+          book.lastTrackIndex = book.audioFiles!.length - 1;
+          final lastDur = book.filesMetadata?.lastOrNull?.duration ?? 0;
+          book.positionSeconds = lastDur;
+        } else if ((book.durationSeconds ?? 0) > 0) {
+          book.positionSeconds = book.durationSeconds;
+        }
+        updated.add(book);
+      }
+      if (updated.isNotEmpty) {
+        await _isar.books.putAll(updated);
+      }
+    });
+  }
+
+  Future<void> batchResetProgress(List<String> paths) async {
+    if (paths.isEmpty) return;
+    await _isar.writeTxn(() async {
+      final updated = <Book>[];
+      for (final path in paths) {
+        final book = await _isar.books.where().pathEqualTo(path).findFirst();
+        if (book == null) continue;
+        book.positionSeconds = 0;
+        book.lastTrackIndex = 0;
+        book.lastPlayed = null;
+        updated.add(book);
+      }
+      if (updated.isNotEmpty) {
+        await _isar.books.putAll(updated);
+      }
+    });
+  }
+}

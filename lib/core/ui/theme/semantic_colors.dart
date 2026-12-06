@@ -131,6 +131,6 @@ extension SemanticColorsContext on BuildContext {
   /// Resolves [SemanticColors] from the nearest [FluentTheme] brightness.
   SemanticColors get semanticColors =>
       FluentTheme.of(this).brightness == Brightness.dark
-          ? SemanticColors.dark
-          : SemanticColors.light;
+      ? SemanticColors.dark
+      : SemanticColors.light;
 }

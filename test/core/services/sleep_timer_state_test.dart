@@ -44,44 +44,72 @@ void main() {
       expect(remaining, const Duration(minutes: 35));
     });
 
-    test('multi-file book with non-positive trackDuration falls back to fallbackDuration', () {
-      final remaining = calculateEndOfChapterRemaining(
-        position: const Duration(minutes: 5),
-        trackDuration: Duration.zero,
-        hasCustomChapters: true,
-        fallbackDuration: const Duration(minutes: 60),
-      );
+    test(
+      'multi-file book with non-positive trackDuration falls back to fallbackDuration',
+      () {
+        final remaining = calculateEndOfChapterRemaining(
+          position: const Duration(minutes: 5),
+          trackDuration: Duration.zero,
+          hasCustomChapters: true,
+          fallbackDuration: const Duration(minutes: 60),
+        );
 
-      expect(remaining, const Duration(minutes: 60));
-    });
+        expect(remaining, const Duration(minutes: 60));
+      },
+    );
 
-    test('single-file book with chapters calculates remaining to current chapter endTime', () {
-      final chapters = [
-        Chapter(title: 'Ch 1', startTime: 0, endTime: 300),
-        Chapter(title: 'Ch 2', startTime: 300, endTime: 900), // ends at 900s (15 min)
-      ];
+    test(
+      'single-file book with chapters calculates remaining to current chapter endTime',
+      () {
+        final chapters = [
+          Chapter(title: 'Ch 1', startTime: 0, endTime: 300),
+          Chapter(
+            title: 'Ch 2',
+            startTime: 300,
+            endTime: 900,
+          ), // ends at 900s (15 min)
+        ];
 
-      final remaining = calculateEndOfChapterRemaining(
-        position: const Duration(seconds: 400),
-        trackDuration: const Duration(hours: 1),
-        hasCustomChapters: false,
-        customChapters: chapters,
-        currentIndex: 1,
-      );
+        final remaining = calculateEndOfChapterRemaining(
+          position: const Duration(seconds: 400),
+          trackDuration: const Duration(hours: 1),
+          hasCustomChapters: false,
+          customChapters: chapters,
+          currentIndex: 1,
+        );
 
-      // 900s - 400s = 500s
-      expect(remaining, const Duration(seconds: 500));
-    });
+        // 900s - 400s = 500s
+        expect(remaining, const Duration(seconds: 500));
+      },
+    );
 
-    test('single-file book without chapters calculates remaining to trackDuration', () {
-      final remaining = calculateEndOfChapterRemaining(
-        position: const Duration(minutes: 20),
-        trackDuration: const Duration(minutes: 50),
-        hasCustomChapters: false,
-        customChapters: null,
-      );
+    test(
+      'single-file book without chapters calculates remaining to trackDuration',
+      () {
+        final remaining = calculateEndOfChapterRemaining(
+          position: const Duration(minutes: 20),
+          trackDuration: const Duration(minutes: 50),
+          hasCustomChapters: false,
+          customChapters: null,
+        );
 
-      expect(remaining, const Duration(minutes: 30));
-    });
+        expect(remaining, const Duration(minutes: 30));
+      },
+    );
+
+    test(
+      'single-file book without chapters and zero trackDuration returns fallbackDuration',
+      () {
+        final remaining = calculateEndOfChapterRemaining(
+          position: Duration.zero,
+          trackDuration: Duration.zero,
+          hasCustomChapters: false,
+          customChapters: null,
+          fallbackDuration: const Duration(minutes: 60),
+        );
+
+        expect(remaining, const Duration(minutes: 60));
+      },
+    );
   });
 }

@@ -49,18 +49,18 @@ void main() {
       expect(isDeletableCover(coversDir, mixed), isTrue);
     });
 
-    test('resolves a relative cover path against the cwd, not the covers dir', () {
-      // Both sides go through p.absolute, so a bare relative path lands under
-      // the process cwd. That must be rejected -- it is not a cached cover.
-      expect(isDeletableCover(coversDir, 'abc.jpg'), isFalse);
-    });
+    test(
+      'resolves a relative cover path against the cwd, not the covers dir',
+      () {
+        // Both sides go through p.absolute, so a bare relative path lands under
+        // the process cwd. That must be rejected -- it is not a cached cover.
+        expect(isDeletableCover(coversDir, 'abc.jpg'), isFalse);
+      },
+    );
 
     test('accepts an absolute path that lands inside the covers dir', () {
       final base = p.absolute(coversDir);
-      expect(
-        isDeletableCover(base, p.join(base, 'abc.jpg')),
-        isTrue,
-      );
+      expect(isDeletableCover(base, p.join(base, 'abc.jpg')), isTrue);
     });
   });
 }

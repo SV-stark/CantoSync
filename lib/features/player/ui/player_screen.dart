@@ -1,8 +1,11 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:canto_sync/core/services/app_settings_service.dart';
+import 'package:canto_sync/core/services/backup_service.dart';
 import 'package:canto_sync/core/services/media_service.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
 import 'package:canto_sync/core/services/playback_sync_service.dart';
@@ -197,8 +200,12 @@ final playerPlaybackProgressProvider =
       );
     });
 
+enum _SidePanelTab { chapters, bookmarks }
+
 class PlayerScreen extends ConsumerStatefulWidget {
-  const PlayerScreen({super.key});
+  const PlayerScreen({super.key, this.onBrowseLibrary});
+
+  final VoidCallback? onBrowseLibrary;
 
   @override
   ConsumerState<PlayerScreen> createState() => _PlayerScreenState();
@@ -207,8 +214,24 @@ class PlayerScreen extends ConsumerStatefulWidget {
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   bool _isDragging = false;
   double _dragValue = 0.0;
+  _SidePanelTab? _sidePanelTab;
+  final TextEditingController _chapterFilterController =
+      TextEditingController();
+  String _chapterFilter = '';
+
+  @override
+  void dispose() {
+    _chapterFilterController.dispose();
+    super.dispose();
+  }
 
   String _formatDuration(Duration d) => formatDuration(d);
+
+  void _toggleSidePanel(_SidePanelTab tab) {
+    setState(() {
+      _sidePanelTab = _sidePanelTab == tab ? null : tab;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -256,21 +279,36 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               final isWide =
                   constraints.maxWidth > AppConstants.wideLayoutWidthThreshold;
 
-              if (isWide) {
+              if (currentBook == null) {
                 return Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 60),
+                    padding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: _buildEmptyPlayerState(context),
+                    ),
+                  ),
+                );
+              }
+
+              if (isWide) {
+                final showSidePanel = _sidePanelTab != null;
+                return Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: showSidePanel ? 32 : 60,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         _buildCoverArt(
                           currentBook,
-                          size: 450,
+                          size: showSidePanel ? 360 : 450,
                           showReflection: showReflection,
                         ),
-                        const SizedBox(width: 60),
+                        SizedBox(width: showSidePanel ? 32 : 60),
 
-                        // Right: Glass Card Controls
+                        // Center: Glass Card Controls
                         Expanded(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 550),
@@ -292,11 +330,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   mediaService: mediaService,
                                   remainingTimer: remainingTimer.remainingTime,
                                   isMultiPlaylist: isMultiFile,
+                                  isWide: true,
                                 ),
                               ),
                             ),
                           ),
                         ),
+                        if (showSidePanel) ...[
+                          const SizedBox(width: 24),
+                          SizedBox(
+                            width: 310,
+                            height: 520,
+                            child: _buildSidePanel(
+                              context: context,
+                              currentBook: currentBook,
+                              currentChapter: currentChapter,
+                              globalPositionSeconds: globalPositionSeconds,
+                              isMultiPlaylist: isMultiFile,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -332,6 +385,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             mediaService: mediaService,
                             remainingTimer: remainingTimer.remainingTime,
                             isMultiPlaylist: isMultiFile,
+                            isWide: false,
                           ),
                         ),
                       ),
@@ -366,6 +420,347 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
+  Widget _buildEmptyPlayerState(BuildContext context) {
+    return GlassPlayerCard(
+      padding: const EdgeInsets.all(36),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            FluentIcons.music_in_collection,
+            size: 56,
+            color: Colors.white.withValues(alpha: 0.7),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Nothing Playing',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Select an audiobook from your library to start listening.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.7),
+              fontSize: 14,
+            ),
+          ),
+          if (widget.onBrowseLibrary != null) ...[
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: widget.onBrowseLibrary,
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(FluentIcons.library, size: 16),
+                  SizedBox(width: 8),
+                  Text('Browse Library'),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSidePanel({
+    required BuildContext context,
+    required Book currentBook,
+    required Chapter? currentChapter,
+    required double globalPositionSeconds,
+    required bool isMultiPlaylist,
+  }) {
+    final accentColor = FluentTheme.of(context).accentColor;
+    final white70 = Colors.white.withValues(alpha: 0.7);
+    final chaptersAsync = ref.watch(playerChaptersProvider);
+    final bookmarks = currentBook.bookmarks ?? [];
+    final isChapters = _sidePanelTab == _SidePanelTab.chapters;
+
+    return GlassPlayerCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    _SidePanelTabButton(
+                      label: 'Chapters',
+                      isSelected: isChapters,
+                      accentColor: accentColor,
+                      onPressed: () => setState(
+                        () => _sidePanelTab = _SidePanelTab.chapters,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _SidePanelTabButton(
+                      label: 'Bookmarks (${bookmarks.length})',
+                      isSelected: !isChapters,
+                      accentColor: accentColor,
+                      onPressed: () => setState(
+                        () => _sidePanelTab = _SidePanelTab.bookmarks,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Tooltip(
+                message: 'Close panel',
+                child: IconButton(
+                  icon: Icon(FluentIcons.clear, size: 12, color: white70),
+                  onPressed: () => setState(() => _sidePanelTab = null),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (isChapters) ...[
+            TextBox(
+              controller: _chapterFilterController,
+              placeholder: 'Filter chapters...',
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+              prefix: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Icon(FluentIcons.search, size: 12, color: white70),
+              ),
+              suffix: _chapterFilter.isNotEmpty
+                  ? IconButton(
+                      icon: Icon(FluentIcons.clear, size: 10, color: white70),
+                      onPressed: () {
+                        _chapterFilterController.clear();
+                        setState(() => _chapterFilter = '');
+                      },
+                    )
+                  : null,
+              onChanged: (v) => setState(() => _chapterFilter = v.trim()),
+            ),
+            const SizedBox(height: 8),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Button(
+                    onPressed: () => _showAddBookmarkDialog(
+                      context,
+                      ref,
+                      currentBook,
+                      Duration(
+                        milliseconds: (globalPositionSeconds * 1000).round(),
+                      ),
+                      currentChapter,
+                      isMultiPlaylist,
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(FluentIcons.add, size: 12),
+                        SizedBox(width: 6),
+                        Text('Add'),
+                      ],
+                    ),
+                  ),
+                ),
+                if (bookmarks.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: 'Export Bookmarks & Notes (Markdown)',
+                    child: IconButton(
+                      icon: Icon(FluentIcons.save, size: 14, color: white70),
+                      onPressed: () => _exportBookmarks(context, currentBook),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          Expanded(
+            child: isChapters
+                ? chaptersAsync.when(
+                    data: (chapters) {
+                      if (chapters.isEmpty) {
+                        return Center(
+                          child: Text(
+                            'No chapters found',
+                            style: TextStyle(color: white70),
+                          ),
+                        );
+                      }
+                      final query = _chapterFilter.toLowerCase();
+                      final indexed = <({int index, Chapter chapter})>[];
+                      for (var i = 0; i < chapters.length; i++) {
+                        if (query.isEmpty ||
+                            chapters[i].title.toLowerCase().contains(query)) {
+                          indexed.add((index: i, chapter: chapters[i]));
+                        }
+                      }
+                      if (indexed.isEmpty) {
+                        return Center(
+                          child: Text(
+                            'No matching chapters',
+                            style: TextStyle(color: white70),
+                          ),
+                        );
+                      }
+                      return ListView.builder(
+                        itemCount: indexed.length,
+                        itemBuilder: (context, idx) {
+                          final entry = indexed[idx];
+                          final chapter = entry.chapter;
+                          final origIndex = entry.index;
+                          final isCurrent = currentChapter == chapter;
+                          final durSec = chapter.durationSeconds;
+                          return ListTile.selectable(
+                            selected: isCurrent,
+                            title: Text(
+                              chapter.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isCurrent ? accentColor : Colors.white,
+                                fontWeight: isCurrent
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                                fontSize: 13,
+                              ),
+                            ),
+                            subtitle: Text(
+                              _formatDuration(
+                                Duration(seconds: chapter.startTime.toInt()),
+                              ),
+                              style: TextStyle(color: white70, fontSize: 11),
+                            ),
+                            trailing: durSec != null && durSec > 0
+                                ? Text(
+                                    _formatDuration(
+                                      Duration(seconds: durSec.round()),
+                                    ),
+                                    style: TextStyle(
+                                      color: white70,
+                                      fontSize: 11,
+                                    ),
+                                  )
+                                : null,
+                            onPressed: () async {
+                              final media = ref.read(mediaServiceProvider);
+                              if (isMultiPlaylist) {
+                                await media.jumpToChapter(origIndex);
+                              } else {
+                                await media.seek(
+                                  Duration(
+                                    milliseconds: (chapter.startTime * 1000)
+                                        .toInt(),
+                                  ),
+                                );
+                              }
+                            },
+                          );
+                        },
+                      );
+                    },
+                    loading: () => const Center(child: ProgressRing()),
+                    error: (_, _) => Center(
+                      child: Text(
+                        'Could not load chapters',
+                        style: TextStyle(color: white70),
+                      ),
+                    ),
+                  )
+                : bookmarks.isEmpty
+                ? Center(
+                    child: Text(
+                      'No bookmarks saved yet.',
+                      style: TextStyle(color: white70),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: bookmarks.length,
+                    itemBuilder: (context, index) {
+                      final b = bookmarks[index];
+                      final time = Duration(
+                        milliseconds: ((b.timestampSeconds ?? 0) * 1000)
+                            .toInt(),
+                      );
+                      return ListTile(
+                        leading: Icon(
+                          FluentIcons.single_bookmark,
+                          size: 14,
+                          color: accentColor,
+                        ),
+                        title: Text(
+                          b.label ?? 'Bookmark',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                        subtitle: Text(
+                          b.note != null && b.note!.trim().isNotEmpty
+                              ? '${_formatDuration(time)} — ${b.note!.trim()}'
+                              : _formatDuration(time),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: white70, fontSize: 11),
+                        ),
+                        trailing: IconButton(
+                          icon: Icon(
+                            FluentIcons.delete,
+                            size: 12,
+                            color: white70,
+                          ),
+                          onPressed: () async {
+                            if (currentBook.path != null) {
+                              await ref
+                                  .read(libraryServiceProvider)
+                                  .removeBookmark(currentBook.path!, index);
+                            }
+                          },
+                        ),
+                        onPressed: () async {
+                          final media = ref.read(mediaServiceProvider);
+                          if (media.isPlaylistOpen) {
+                            final chapters =
+                                media.customChapters ?? media.lastChapters;
+                            final timeSec = time.inMilliseconds / 1000.0;
+                            final trackIndex = MediaService.currentChapterIndex(
+                              chapters,
+                              timeSec,
+                            );
+                            await media.jumpToChapter(trackIndex);
+                            final chapterStart = trackIndex < chapters.length
+                                ? chapters[trackIndex].startTime
+                                : 0.0;
+                            final trackOffset = (timeSec - chapterStart).clamp(
+                              0.0,
+                              double.infinity,
+                            );
+                            await media.seek(
+                              Duration(
+                                milliseconds: (trackOffset * 1000).round(),
+                              ),
+                            );
+                          } else {
+                            await media.seek(time);
+                          }
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPlayerControls({
     required BuildContext context,
     required Book? currentBook,
@@ -381,64 +776,99 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     required MediaService mediaService,
     required Duration? remainingTimer,
     required bool isMultiPlaylist,
+    required bool isWide,
   }) {
     // Standard Fluent Accent Color or Custom Golden if desired.
     final accentColor = FluentTheme.of(context).accentColor;
     // Using white with opacity
     final white70 = Colors.white.withValues(alpha: 0.7);
     final white24 = Colors.white.withValues(alpha: 0.24);
-    final showWaveform = ref.watch(appSettingsProvider).showWaveform;
+    final settings = ref.watch(appSettingsProvider);
+    final showWaveform = settings.showWaveform;
+    final skipBack = settings.skipBackwardSeconds;
+    final skipForward = settings.skipForwardSeconds;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Header: Actions (Bookmark, Playlist)
+        // Header: Actions (Bookmark, Playlist, Metadata)
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            IconButton(
-              icon: Icon(FluentIcons.bookmarks, color: white70),
-              onPressed: currentBook == null
-                  ? null
-                  : () => _showBookmarksMenu(
-                      context,
-                      ref,
-                      currentBook,
-                      Duration(
-                        milliseconds: (globalPositionSeconds * 1000).round(),
-                      ),
-                      currentChapter,
-                      isMultiPlaylist,
-                    ),
+            Tooltip(
+              message: 'Bookmarks',
+              child: IconButton(
+                icon: Icon(
+                  FluentIcons.bookmarks,
+                  color: _sidePanelTab == _SidePanelTab.bookmarks && isWide
+                      ? accentColor
+                      : white70,
+                ),
+                onPressed: currentBook == null
+                    ? null
+                    : () {
+                        if (isWide) {
+                          _toggleSidePanel(_SidePanelTab.bookmarks);
+                        } else {
+                          _showBookmarksMenu(
+                            context,
+                            ref,
+                            currentBook,
+                            Duration(
+                              milliseconds: (globalPositionSeconds * 1000)
+                                  .round(),
+                            ),
+                            currentChapter,
+                            isMultiPlaylist,
+                          );
+                        }
+                      },
+              ),
             ),
             const SizedBox(width: 8),
-            IconButton(
-              icon: Icon(FluentIcons.list, color: white70),
-              onPressed: () {
-                if (currentBook != null) {
-                  ref.read(playerChaptersProvider).whenData((chapters) {
-                    _showChaptersList(
-                      context,
-                      chapters,
-                      currentChapter,
-                      isMultiPlaylist,
-                    );
-                  });
-                }
-              },
+            Tooltip(
+              message: 'Chapters',
+              child: IconButton(
+                icon: Icon(
+                  FluentIcons.list,
+                  color: _sidePanelTab == _SidePanelTab.chapters && isWide
+                      ? accentColor
+                      : white70,
+                ),
+                onPressed: () {
+                  if (currentBook != null) {
+                    if (isWide) {
+                      _toggleSidePanel(_SidePanelTab.chapters);
+                    } else {
+                      ref.read(playerChaptersProvider).whenData((chapters) {
+                        _showChaptersList(
+                          context,
+                          chapters,
+                          currentChapter,
+                          isMultiPlaylist,
+                        );
+                      });
+                    }
+                  }
+                },
+              ),
             ),
             const SizedBox(width: 8),
-            IconButton(
-              icon: Icon(FluentIcons.edit, color: white70),
-              onPressed: currentBook == null
-                  ? null
-                  : () {
-                      showDialog(
-                        context: context,
-                        builder: (context) => MetadataEditor(book: currentBook),
-                      );
-                    },
+            Tooltip(
+              message: 'Edit Metadata',
+              child: IconButton(
+                icon: Icon(FluentIcons.edit, color: white70),
+                onPressed: currentBook == null
+                    ? null
+                    : () {
+                        showDialog(
+                          context: context,
+                          builder: (context) =>
+                              MetadataEditor(book: currentBook),
+                        );
+                      },
+              ),
             ),
           ],
         ),
@@ -535,54 +965,75 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
         const SizedBox(height: 12),
 
-        // --- Global Progress Indicator (New) ---
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Total Book Progress',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.5),
-                  fontSize: 12,
-                ),
+        // --- Global Progress Indicator ---
+        Builder(
+          builder: (context) {
+            final rate =
+                ref.watch(playerRateProvider).value ?? mediaService.playRate;
+            final remainingSec =
+                (totalDuration.inSeconds - globalPositionSeconds).clamp(
+                  0.0,
+                  double.infinity,
+                );
+            final etaDuration = Duration(
+              seconds: (remainingSec / (rate > 0 ? rate : 1.0)).round(),
+            );
+            return Container(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(8),
               ),
-              Row(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    _formatDuration(
-                      Duration(seconds: globalPositionSeconds.toInt()),
-                    ),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    ' / ${_formatDuration(totalDuration)} ',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.5),
-                      fontSize: 12,
+                  Flexible(
+                    child: Text(
+                      rate != 1.0 && totalDuration > Duration.zero
+                          ? 'Total • ${_formatDuration(etaDuration)} left at ${rate.toStringAsFixed(2)}x'
+                          : 'Total Book Progress',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.5),
+                        fontSize: 12,
+                      ),
                     ),
                   ),
-                  Text(
-                    '($percentageText)',
-                    style: TextStyle(
-                      color: accentColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  const SizedBox(width: 8),
+                  Row(
+                    children: [
+                      Text(
+                        _formatDuration(
+                          Duration(seconds: globalPositionSeconds.toInt()),
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        ' / ${_formatDuration(totalDuration)} ',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.5),
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        '($percentageText)',
+                        style: TextStyle(
+                          color: accentColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            );
+          },
         ),
 
         const SizedBox(height: 30),
@@ -591,15 +1042,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Replay 15 (Rewind)
-            IconButton(
-              icon: const Icon(FluentIcons.rewind, color: Colors.white),
-              onPressed: () {
-                final newPos =
-                    mediaService.position - const Duration(seconds: 15);
-                mediaService.seek(newPos.isNegative ? Duration.zero : newPos);
-              },
-              style: ButtonStyle(iconSize: WidgetStateProperty.all(20)),
+            // Rewind
+            Tooltip(
+              message: 'Rewind ${skipBack}s',
+              child: IconButton(
+                icon: const Icon(FluentIcons.rewind, color: Colors.white),
+                onPressed: () {
+                  final newPos =
+                      mediaService.position - Duration(seconds: skipBack);
+                  mediaService.seek(newPos.isNegative ? Duration.zero : newPos);
+                },
+                style: ButtonStyle(iconSize: WidgetStateProperty.all(20)),
+              ),
             ),
 
             const SizedBox(width: 20),
@@ -631,18 +1085,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
             const SizedBox(width: 20),
 
-            // Forward 30
-            GestureDetector(
-              onTap: () {
-                mediaService.seek(
-                  mediaService.position + const Duration(seconds: 30),
-                );
-              },
-              child: const Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(FluentIcons.fast_forward, color: Colors.white, size: 20),
-                ],
+            // Forward
+            Tooltip(
+              message: 'Forward ${skipForward}s',
+              child: IconButton(
+                icon: const Icon(FluentIcons.fast_forward, color: Colors.white),
+                onPressed: () {
+                  mediaService.seek(
+                    mediaService.position + Duration(seconds: skipForward),
+                  );
+                },
+                style: ButtonStyle(iconSize: WidgetStateProperty.all(20)),
               ),
             ),
           ],
@@ -675,7 +1128,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   context: context,
                   builder: (context) => _SpeedControlDialog(
                     initialRate: currentRate,
-                    onRateChanged: (rate) => mediaService.setRate(rate),
+                    onRateChanged: (rate) =>
+                        ref.read(playbackSyncProvider).setBookSpeed(rate),
                   ),
                 );
               },
@@ -746,7 +1200,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             return _EQOption(
               label: isSelected ? '✓ ${preset.label}' : preset.label,
               onTap: () {
-                ref.read(appSettingsProvider.notifier).setAudioPreset(preset);
+                ref.read(playbackSyncProvider).setBookAudioPreset(preset);
                 Navigator.pop(context);
               },
             );
@@ -796,7 +1250,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             const Divider(),
             ListTile(
               leading: const Icon(FluentIcons.single_bookmark),
-              title: Text('View Saved Bookmarks (${book.bookmarks?.length ?? 0})'),
+              title: Text(
+                'View Saved Bookmarks (${book.bookmarks?.length ?? 0})',
+              ),
               onPressed: () {
                 Navigator.pop(dialogContext);
                 _showBookmarksList(context, ref, book);
@@ -814,11 +1270,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
-  void _showBookmarksList(
-    BuildContext context,
-    WidgetRef ref,
-    Book book,
-  ) {
+  void _showBookmarksList(BuildContext context, WidgetRef ref, Book book) {
     final bookmarks = book.bookmarks ?? [];
     showDialog(
       context: context,
@@ -837,7 +1289,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       milliseconds: ((b.timestampSeconds ?? 0) * 1000).toInt(),
                     );
                     return ListTile(
-                      leading: const Icon(FluentIcons.single_bookmark, size: 14),
+                      leading: const Icon(
+                        FluentIcons.single_bookmark,
+                        size: 14,
+                      ),
                       title: Text(b.label ?? 'Bookmark'),
                       subtitle: Text(_formatDuration(time)),
                       trailing: IconButton(
@@ -902,6 +1357,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     bool isMultiFile,
   ) {
     final textController = TextEditingController();
+    final noteController = TextEditingController();
     showDialog(
       context: context,
       builder: (context) => ContentDialog(
@@ -914,6 +1370,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             TextBox(
               controller: textController,
               placeholder: 'Bookmark Label (Optional)',
+            ),
+            const SizedBox(height: 8),
+            TextBox(
+              controller: noteController,
+              placeholder: 'Notes (Optional)',
+              maxLines: 3,
+              minLines: 2,
             ),
           ],
         ),
@@ -928,14 +1391,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               final label = textController.text.trim().isEmpty
                   ? 'Bookmark at ${_formatDuration(position)}'
                   : textController.text.trim();
+              final note = noteController.text.trim();
 
               final timestampSeconds = position.inMilliseconds / 1000.0;
               if (book.path != null) {
-                await ref.read(libraryServiceProvider).addBookmark(
+                await ref
+                    .read(libraryServiceProvider)
+                    .addBookmark(
                       book.path!,
                       Bookmark(
                         label: label,
                         timestampSeconds: timestampSeconds,
+                        note: note.isEmpty ? null : note,
                       ),
                     );
               }
@@ -944,7 +1411,34 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           ),
         ],
       ),
-    ).whenComplete(textController.dispose);
+    ).whenComplete(() {
+      textController.dispose();
+      noteController.dispose();
+    });
+  }
+
+  Future<void> _exportBookmarks(BuildContext context, Book book) async {
+    final md = exportBookmarksToMarkdown(book);
+    final safeName = (book.title ?? 'bookmarks').replaceAll(
+      RegExp(r'[^\w\s-]'),
+      '_',
+    );
+    final outputUri = await FilePicker.saveFile(
+      dialogTitle: 'Export Bookmarks & Notes',
+      fileName: '${safeName}_notes.md',
+      bytes: utf8.encode(md),
+    );
+    if (outputUri == null) return;
+    if (!context.mounted) return;
+    displayInfoBar(
+      context,
+      builder: (context, close) => InfoBar(
+        title: const Text('Notes Exported'),
+        content: Text('Saved to ${outputUri.toFilePath()}'),
+        severity: InfoBarSeverity.success,
+        onClose: close,
+      ),
+    );
   }
 
   double globalPositionSecondsWrapper(
@@ -1263,6 +1757,51 @@ class _SpeedControlDialogState extends State<_SpeedControlDialog> {
           onPressed: () => Navigator.pop(context),
         ),
       ],
+    );
+  }
+}
+
+class _SidePanelTabButton extends StatelessWidget {
+  const _SidePanelTabButton({
+    required this.label,
+    required this.isSelected,
+    required this.accentColor,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool isSelected;
+  final Color accentColor;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? accentColor.withValues(alpha: 0.25)
+              : Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: isSelected
+                ? accentColor
+                : Colors.white.withValues(alpha: 0.12),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.7),
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+          ),
+        ),
+      ),
     );
   }
 }

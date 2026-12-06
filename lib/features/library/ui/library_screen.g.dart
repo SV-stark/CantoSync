@@ -60,3 +60,70 @@ abstract class _$LibraryViewMode extends $Notifier<bool> {
     return element.handleCreate(ref, build);
   }
 }
+
+@ProviderFor(LibrarySelection)
+final librarySelectionProvider = LibrarySelectionProvider._();
+
+final class LibrarySelectionProvider
+    extends
+        $NotifierProvider<
+          LibrarySelection,
+          ({bool enabled, Set<String> paths})
+        > {
+  LibrarySelectionProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'librarySelectionProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$librarySelectionHash();
+
+  @$internal
+  @override
+  LibrarySelection create() => LibrarySelection();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(({bool enabled, Set<String> paths}) value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<({bool enabled, Set<String> paths})>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$librarySelectionHash() => r'34b69054203eeb2bd5d342d0538544b374b5ca71';
+
+abstract class _$LibrarySelection
+    extends $Notifier<({bool enabled, Set<String> paths})> {
+  ({bool enabled, Set<String> paths}) build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref
+            as $Ref<
+              ({bool enabled, Set<String> paths}),
+              ({bool enabled, Set<String> paths})
+            >;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                ({bool enabled, Set<String> paths}),
+                ({bool enabled, Set<String> paths})
+              >,
+              ({bool enabled, Set<String> paths}),
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

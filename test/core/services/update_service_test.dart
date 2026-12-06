@@ -39,36 +39,44 @@ void main() {
   });
 
   group('UpdateService.checkForUpdates with MockClient', () {
-    test('200 response with newer tag returns UpdateInfo with v stripped', () async {
-      final mockClient = MockClient((request) async {
-        return http.Response(
-          json.encode({
-            'tag_name': 'v2.1.0',
-            'html_url': 'https://github.com/SV-stark/CantoSync/releases/tag/v2.1.0',
-            'body': 'Exciting new features and bug fixes!',
-          }),
-          200,
+    test(
+      '200 response with newer tag returns UpdateInfo with v stripped',
+      () async {
+        final mockClient = MockClient((request) async {
+          return http.Response(
+            json.encode({
+              'tag_name': 'v2.1.0',
+              'html_url':
+                  'https://github.com/SV-stark/CantoSync/releases/tag/v2.1.0',
+              'body': 'Exciting new features and bug fixes!',
+            }),
+            200,
+          );
+        });
+
+        final service = UpdateService(
+          client: mockClient,
+          currentVersionOverride: '1.0.0',
         );
-      });
 
-      final service = UpdateService(
-        client: mockClient,
-        currentVersionOverride: '1.0.0',
-      );
-
-      final update = await service.checkForUpdates();
-      expect(update, isNotNull);
-      expect(update!.latestVersion, '2.1.0');
-      expect(update.downloadUrl, 'https://github.com/SV-stark/CantoSync/releases/tag/v2.1.0');
-      expect(update.releaseNotes, 'Exciting new features and bug fixes!');
-    });
+        final update = await service.checkForUpdates();
+        expect(update, isNotNull);
+        expect(update!.latestVersion, '2.1.0');
+        expect(
+          update.downloadUrl,
+          'https://github.com/SV-stark/CantoSync/releases/tag/v2.1.0',
+        );
+        expect(update.releaseNotes, 'Exciting new features and bug fixes!');
+      },
+    );
 
     test('200 response with older or same version returns null', () async {
       final mockClient = MockClient((request) async {
         return http.Response(
           json.encode({
             'tag_name': 'v1.0.0',
-            'html_url': 'https://github.com/SV-stark/CantoSync/releases/tag/v1.0.0',
+            'html_url':
+                'https://github.com/SV-stark/CantoSync/releases/tag/v1.0.0',
           }),
           200,
         );
@@ -97,19 +105,22 @@ void main() {
       expect(update, isNull);
     });
 
-    test('malformed JSON response body returns null (swallowed gracefully)', () async {
-      final mockClient = MockClient((request) async {
-        return http.Response('{not valid json at all', 200);
-      });
+    test(
+      'malformed JSON response body returns null (swallowed gracefully)',
+      () async {
+        final mockClient = MockClient((request) async {
+          return http.Response('{not valid json at all', 200);
+        });
 
-      final service = UpdateService(
-        client: mockClient,
-        currentVersionOverride: '1.0.0',
-      );
+        final service = UpdateService(
+          client: mockClient,
+          currentVersionOverride: '1.0.0',
+        );
 
-      final update = await service.checkForUpdates();
-      expect(update, isNull);
-    });
+        final update = await service.checkForUpdates();
+        expect(update, isNull);
+      },
+    );
 
     test('unexpected json structure returns null', () async {
       final mockClient = MockClient((request) async {

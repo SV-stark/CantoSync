@@ -96,22 +96,25 @@ void main() {
       expect(KeyboardShortcuts.hasConflict(list, candidate), isTrue);
     });
 
-    test('hasConflict excludes self (same action does not conflict with itself)', () {
-      final existing = KeyboardShortcut(
-        action: ShortcutAction.playPause,
-        keyValue: 'Space',
-        description: 'Play/Pause',
-      );
-      final list = [existing];
+    test(
+      'hasConflict excludes self (same action does not conflict with itself)',
+      () {
+        final existing = KeyboardShortcut(
+          action: ShortcutAction.playPause,
+          keyValue: 'Space',
+          description: 'Play/Pause',
+        );
+        final list = [existing];
 
-      // Updating playPause to the same key 'Space' should NOT conflict with itself
-      final updatedSelf = KeyboardShortcut(
-        action: ShortcutAction.playPause,
-        keyValue: 'Space',
-        description: 'Play/Pause Updated',
-      );
+        // Updating playPause to the same key 'Space' should NOT conflict with itself
+        final updatedSelf = KeyboardShortcut(
+          action: ShortcutAction.playPause,
+          keyValue: 'Space',
+          description: 'Play/Pause Updated',
+        );
 
-      expect(KeyboardShortcuts.hasConflict(list, updatedSelf), isFalse);
-    });
+        expect(KeyboardShortcuts.hasConflict(list, updatedSelf), isFalse);
+      },
+    );
   });
 }

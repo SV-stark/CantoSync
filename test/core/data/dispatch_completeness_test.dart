@@ -27,34 +27,47 @@ void main() {
       ShortcutAction.toggleViewMode,
     ];
 
-    test('every ShortcutAction constant has a description in descriptions map', () {
-      for (final action in allActions) {
-        expect(
-          ShortcutAction.descriptions.containsKey(action),
-          isTrue,
-          reason: 'Missing description for action: $action',
-        );
-        expect(
-          ShortcutAction.descriptions[action]!.trim().isNotEmpty,
-          isTrue,
-          reason: 'Empty description for action: $action',
-        );
-      }
-      expect(ShortcutAction.descriptions.length, allActions.length);
-    });
+    test(
+      'every ShortcutAction constant has a description in descriptions map',
+      () {
+        for (final action in allActions) {
+          expect(
+            ShortcutAction.descriptions.containsKey(action),
+            isTrue,
+            reason: 'Missing description for action: $action',
+          );
+          expect(
+            ShortcutAction.descriptions[action]!.trim().isNotEmpty,
+            isTrue,
+            reason: 'Empty description for action: $action',
+          );
+        }
+        expect(ShortcutAction.descriptions.length, allActions.length);
+      },
+    );
 
-    test('every ShortcutAction constant maps to a known valid category in getCategory', () {
-      final validCategories = {'Playback', 'Audio', 'Speed', 'Features', 'Navigation'};
+    test(
+      'every ShortcutAction constant maps to a known valid category in getCategory',
+      () {
+        final validCategories = {
+          'Playback',
+          'Audio',
+          'Speed',
+          'Features',
+          'Navigation',
+        };
 
-      for (final action in allActions) {
-        final category = KeyboardShortcuts.getCategory(action);
-        expect(
-          validCategories.contains(category),
-          isTrue,
-          reason: 'Action $action produced unknown category "$category" (should not fall back to Other)',
-        );
-      }
-    });
+        for (final action in allActions) {
+          final category = KeyboardShortcuts.getCategory(action);
+          expect(
+            validCategories.contains(category),
+            isTrue,
+            reason:
+                'Action $action produced unknown category "$category" (should not fall back to Other)',
+          );
+        }
+      },
+    );
 
     test('every ShortcutAction is explicitly handled in executeAction', () {
       final file = File('lib/core/services/keyboard_shortcuts_service.dart');
@@ -62,14 +75,18 @@ void main() {
 
       // Ensure executeAction contains a case for each action constant
       for (final action in allActions) {
-        final hasCase = content.contains('case ShortcutAction.$action:') ||
+        final hasCase =
+            content.contains('case ShortcutAction.$action:') ||
             content.contains("case '$action':") ||
-            content.contains('case ShortcutAction.${_actionToFieldName(action)}:');
+            content.contains(
+              'case ShortcutAction.${_actionToFieldName(action)}:',
+            );
 
         expect(
           hasCase,
           isTrue,
-          reason: 'executeAction in keyboard_shortcuts_service.dart must handle action "$action"',
+          reason:
+              'executeAction in keyboard_shortcuts_service.dart must handle action "$action"',
         );
       }
     });

@@ -1,5 +1,6 @@
 import 'package:canto_sync/core/data/isar_provider.dart';
 import 'package:canto_sync/core/data/keyboard_shortcuts.dart';
+import 'package:canto_sync/core/services/app_settings_service.dart';
 import 'package:canto_sync/core/services/media_service.dart';
 import 'package:canto_sync/core/services/sleep_timer_service.dart';
 import 'package:canto_sync/core/utils/logger.dart';
@@ -53,11 +54,7 @@ class KeyboardShortcuts extends _$KeyboardShortcuts {
         await _isar.keyboardShortcuts.put(shortcut);
       });
     } catch (e, stack) {
-      logger.e(
-        'Error updating shortcut',
-        error: e,
-        stackTrace: stack,
-      );
+      logger.e('Error updating shortcut', error: e, stackTrace: stack);
     }
   }
 
@@ -142,33 +139,39 @@ class KeyboardShortcuts extends _$KeyboardShortcuts {
         await mediaService.previousChapter();
         break;
       case ShortcutAction.skipForward:
+        final forwardSec = ref.read(appSettingsProvider).skipForwardSeconds;
         await mediaService.seek(
-          mediaService.position + const Duration(seconds: 15),
+          mediaService.position + Duration(seconds: forwardSec),
         );
         break;
       case ShortcutAction.skipBackward:
+        final backSec = ref.read(appSettingsProvider).skipBackwardSeconds;
         await mediaService.seek(
-          mediaService.position - const Duration(seconds: 15),
+          mediaService.position - Duration(seconds: backSec),
         );
         break;
       case ShortcutAction.volumeUp:
-        await mediaService.setVolume((mediaService.volume + 5).clamp(0.0, 100.0));
+        await mediaService.setVolume(
+          (mediaService.volume + 5).clamp(0.0, 100.0),
+        );
         break;
       case ShortcutAction.volumeDown:
-        await mediaService.setVolume((mediaService.volume - 5).clamp(0.0, 100.0));
+        await mediaService.setVolume(
+          (mediaService.volume - 5).clamp(0.0, 100.0),
+        );
         break;
       case ShortcutAction.volumeMute:
         await mediaService.setVolume(0);
         break;
       case ShortcutAction.increaseSpeed:
-        await mediaService.setRate(
-          (mediaService.playRate + 0.1).clamp(0.5, 3.0),
-        );
+        final nextUp = (((mediaService.playRate + 0.1) * 100).round() / 100.0)
+            .clamp(0.5, 3.0);
+        await mediaService.setRate(nextUp);
         break;
       case ShortcutAction.decreaseSpeed:
-        await mediaService.setRate(
-          (mediaService.playRate - 0.1).clamp(0.5, 3.0),
-        );
+        final nextDown = (((mediaService.playRate - 0.1) * 100).round() / 100.0)
+            .clamp(0.5, 3.0);
+        await mediaService.setRate(nextDown);
         break;
       case ShortcutAction.toggleSleepTimer:
         if (sleepTimerState.remainingTime != null) {

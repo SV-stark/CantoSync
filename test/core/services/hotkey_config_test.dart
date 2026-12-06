@@ -6,29 +6,32 @@ import 'package:canto_sync/core/services/hotkey_service.dart';
 
 void main() {
   group('deriveHotKey', () {
-    test('derives modifiers in correct collection order (Ctrl, Alt, Shift)', () {
-      final shortcut = KeyboardShortcut(
-        action: 'test_all_mods',
-        keyValue: 'K',
-        ctrl: true,
-        alt: true,
-        shift: true,
-        description: 'Test All Modifiers',
-      );
+    test(
+      'derives modifiers in correct collection order (Ctrl, Alt, Shift)',
+      () {
+        final shortcut = KeyboardShortcut(
+          action: 'test_all_mods',
+          keyValue: 'K',
+          ctrl: true,
+          alt: true,
+          shift: true,
+          description: 'Test All Modifiers',
+        );
 
-      final hotKey = deriveHotKey(shortcut);
-      expect(hotKey, isNotNull);
-      expect(hotKey!.key, shortcut.logicalKeys!.last);
-      expect(
-        hotKey.modifiers,
-        equals([
-          HotKeyModifier.control,
-          HotKeyModifier.alt,
-          HotKeyModifier.shift,
-        ]),
-      );
-      expect(hotKey.scope, HotKeyScope.system);
-    });
+        final hotKey = deriveHotKey(shortcut);
+        expect(hotKey, isNotNull);
+        expect(hotKey!.key, shortcut.logicalKeys!.last);
+        expect(
+          hotKey.modifiers,
+          equals([
+            HotKeyModifier.control,
+            HotKeyModifier.alt,
+            HotKeyModifier.shift,
+          ]),
+        );
+        expect(hotKey.scope, HotKeyScope.system);
+      },
+    );
 
     test('media key maps to system scope even without modifiers', () {
       final mediaShortcut = KeyboardShortcut(

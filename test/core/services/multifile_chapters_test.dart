@@ -32,33 +32,36 @@ void main() {
       expect(chapters[2].durationSeconds, 150.0);
     });
 
-    test('null-duration file creates chapter without endTime and is excluded from total', () {
-      final files = [
-        FileMetadata(title: 'Intro', duration: 30.0),
-        FileMetadata(title: 'Corrupted Track', duration: null),
-        FileMetadata(title: 'Outro', duration: 40.0),
-      ];
+    test(
+      'null-duration file creates chapter without endTime and is excluded from total',
+      () {
+        final files = [
+          FileMetadata(title: 'Intro', duration: 30.0),
+          FileMetadata(title: 'Corrupted Track', duration: null),
+          FileMetadata(title: 'Outro', duration: 40.0),
+        ];
 
-      final (chapters, totalDuration) = buildMultiFileChapters(files);
+        final (chapters, totalDuration) = buildMultiFileChapters(files);
 
-      expect(chapters.length, 3);
-      expect(totalDuration, 70.0); // 30 + 40, null duration excluded
+        expect(chapters.length, 3);
+        expect(totalDuration, 70.0); // 30 + 40, null duration excluded
 
-      // Track 1
-      expect(chapters[0].title, 'Intro');
-      expect(chapters[0].startTime, 0.0);
-      expect(chapters[0].endTime, 30.0);
+        // Track 1
+        expect(chapters[0].title, 'Intro');
+        expect(chapters[0].startTime, 0.0);
+        expect(chapters[0].endTime, 30.0);
 
-      // Track 2 (null duration -> startTime stays at 30.0, endTime is null)
-      expect(chapters[1].title, 'Corrupted Track');
-      expect(chapters[1].startTime, 30.0);
-      expect(chapters[1].endTime, isNull);
+        // Track 2 (null duration -> startTime stays at 30.0, endTime is null)
+        expect(chapters[1].title, 'Corrupted Track');
+        expect(chapters[1].startTime, 30.0);
+        expect(chapters[1].endTime, isNull);
 
-      // Track 3 (startTime remains 30.0 because track 2 had null duration)
-      expect(chapters[2].title, 'Outro');
-      expect(chapters[2].startTime, 30.0);
-      expect(chapters[2].endTime, 70.0);
-    });
+        // Track 3 (startTime remains 30.0 because track 2 had null duration)
+        expect(chapters[2].title, 'Outro');
+        expect(chapters[2].startTime, 30.0);
+        expect(chapters[2].endTime, 70.0);
+      },
+    );
 
     test('handles single-file and empty input edge cases', () {
       // Empty input
@@ -81,6 +84,44 @@ void main() {
         FileMetadata(title: '', duration: 100.0),
       ]);
       expect(fallbackTitleChapters[0].title, 'Track 1');
+    });
+  });
+
+  group('isBookPositionFinished', () {
+    test('returns false when totalDurationSeconds is non-positive', () {
+      expect(
+        isBookPositionFinished(
+          currentIndex: 0,
+          playlistLength: 1,
+          globalPositionSeconds: 0,
+          totalDurationSeconds: 0,
+        ),
+        isFalse,
+      );
+    });
+
+    test('returns false when not on the last playlist item', () {
+      expect(
+        isBookPositionFinished(
+          currentIndex: 0,
+          playlistLength: 3,
+          globalPositionSeconds: 98,
+          totalDurationSeconds: 100,
+        ),
+        isFalse,
+      );
+    });
+
+    test('returns true on last item at or above completion threshold', () {
+      expect(
+        isBookPositionFinished(
+          currentIndex: 2,
+          playlistLength: 3,
+          globalPositionSeconds: 95,
+          totalDurationSeconds: 100,
+        ),
+        isTrue,
+      );
     });
   });
 }

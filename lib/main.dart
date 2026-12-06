@@ -12,7 +12,9 @@ import 'package:canto_sync/core/services/app_settings_service.dart';
 import 'package:canto_sync/core/services/hotkey_service.dart';
 import 'package:canto_sync/core/services/tray_service.dart';
 import 'package:canto_sync/core/services/update_service.dart';
+import 'package:canto_sync/core/services/media_service.dart';
 import 'package:canto_sync/core/services/playback_sync_service.dart';
+import 'package:canto_sync/core/utils/format_duration.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
 import 'package:canto_sync/features/library/data/book.dart';
 import 'package:canto_sync/features/library/ui/library_screen.dart';
@@ -38,22 +40,6 @@ void main() async {
 
   await windowManager.ensureInitialized();
 
-  WindowOptions windowOptions = const WindowOptions(
-    size: Size(1280, 800),
-    minimumSize: Size(900, 600),
-    center: true,
-    backgroundColor: Colors.transparent,
-    skipTaskbar: false,
-    titleBarStyle: TitleBarStyle.hidden,
-    title: 'CantoSync',
-  );
-
-  await windowManager.waitUntilReadyToShow(windowOptions, () async {
-    await windowManager.show();
-    await windowManager.focus();
-    await windowManager.setPreventClose(true);
-  });
-
   final dir = await getApplicationSupportDirectory();
   final isar = await Isar.open([
     BookSchema,
@@ -64,6 +50,43 @@ void main() async {
     ListeningSpeedPreferenceSchema,
     KeyboardShortcutSchema,
   ], directory: dir.path);
+
+  final savedSettings = isar.isarAppSettings.getSync(kSettingsId);
+  final savedWidth = savedSettings?.windowWidth;
+  final savedHeight = savedSettings?.windowHeight;
+  final savedSize =
+      (savedWidth != null &&
+          savedHeight != null &&
+          savedWidth >= 900 &&
+          savedHeight >= 600)
+      ? Size(savedWidth, savedHeight)
+      : const Size(1280, 800);
+  final hasSavedPos =
+      savedSettings?.windowX != null && savedSettings?.windowY != null;
+
+  WindowOptions windowOptions = WindowOptions(
+    size: savedSize,
+    minimumSize: const Size(900, 600),
+    center: !hasSavedPos,
+    backgroundColor: Colors.transparent,
+    skipTaskbar: false,
+    titleBarStyle: TitleBarStyle.hidden,
+    title: 'CantoSync',
+  );
+
+  await windowManager.waitUntilReadyToShow(windowOptions, () async {
+    if (hasSavedPos) {
+      await windowManager.setPosition(
+        Offset(savedSettings!.windowX!, savedSettings.windowY!),
+      );
+    }
+    if (savedSettings?.windowMaximized ?? false) {
+      await windowManager.maximize();
+    }
+    await windowManager.show();
+    await windowManager.focus();
+    await windowManager.setPreventClose(true);
+  });
 
   runApp(
     ProviderScope(
@@ -92,6 +115,7 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
     with WindowListener {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool _servicesInitialized = false;
+  Timer? _boundsDebounce;
 
   void _openLibraryCallback() {
     ref.read(navigationIndexProvider.notifier).setIndex(0);
@@ -105,11 +129,60 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
     ref.read(navigationIndexProvider.notifier).setIndex(3);
   }
 
+  void _addBookmarkCallback() {
+    unawaited(_addQuickBookmark());
+  }
+
+  Future<void> _addQuickBookmark() async {
+    final path = ref.read(currentBookPathProvider);
+    if (path == null) return;
+
+    final media = ref.read(mediaServiceProvider);
+    final book = await ref.read(libraryServiceProvider).getBookByPath(path);
+    if (book == null) return;
+
+    var globalSeconds = media.position.inMilliseconds / 1000.0;
+    final files = book.filesMetadata;
+    if (media.isPlaylistOpen && files != null && files.length > 1) {
+      final trackIdx = media.currentIndex.clamp(0, files.length - 1);
+      for (var i = 0; i < trackIdx; i++) {
+        globalSeconds += files[i].duration ?? 0;
+      }
+    }
+
+    final formatted = formatDuration(
+      Duration(milliseconds: (globalSeconds * 1000).round()),
+    );
+    await ref
+        .read(libraryServiceProvider)
+        .addBookmark(
+          path,
+          Bookmark(
+            label: 'Bookmark at $formatted',
+            timestampSeconds: globalSeconds,
+          ),
+        );
+
+    final overlayContext = _navigatorKey.currentContext;
+    if (overlayContext != null && overlayContext.mounted) {
+      displayInfoBar(
+        overlayContext,
+        builder: (context, close) => InfoBar(
+          title: const Text('Bookmark Added'),
+          content: Text('Saved at $formatted'),
+          severity: InfoBarSeverity.success,
+          onClose: close,
+        ),
+      );
+    }
+  }
+
   void _registerNavigationCallbacks() {
     final callbacks = ref.read(shortcutActionCallbacksProvider);
     callbacks.register(ShortcutAction.openLibrary, _openLibraryCallback);
     callbacks.register(ShortcutAction.openPlayer, _openPlayerCallback);
     callbacks.register(ShortcutAction.openSettings, _openSettingsCallback);
+    callbacks.register(ShortcutAction.addBookmark, _addBookmarkCallback);
   }
 
   void _unregisterNavigationCallbacks() {
@@ -117,6 +190,7 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
     callbacks.unregister(ShortcutAction.openLibrary, _openLibraryCallback);
     callbacks.unregister(ShortcutAction.openPlayer, _openPlayerCallback);
     callbacks.unregister(ShortcutAction.openSettings, _openSettingsCallback);
+    callbacks.unregister(ShortcutAction.addBookmark, _addBookmarkCallback);
   }
 
   @override
@@ -131,6 +205,7 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
 
   @override
   void dispose() {
+    _boundsDebounce?.cancel();
     _unregisterNavigationCallbacks();
     windowManager.removeListener(this);
     super.dispose();
@@ -145,33 +220,21 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
     try {
       await ref.read(trayServiceProvider).init();
     } catch (e, stack) {
-      logger.e(
-        'Error initializing tray',
-        error: e,
-        stackTrace: stack,
-      );
+      logger.e('Error initializing tray', error: e, stackTrace: stack);
     }
 
     // Hotkeys
     try {
       await ref.read(hotkeyServiceProvider).init();
     } catch (e, stack) {
-      logger.e(
-        'Error initializing hotkeys',
-        error: e,
-        stackTrace: stack,
-      );
+      logger.e('Error initializing hotkeys', error: e, stackTrace: stack);
     }
 
     // Playback Sync
     try {
       ref.read(playbackSyncProvider);
     } catch (e, stack) {
-      logger.e(
-        'Error initializing playback sync',
-        error: e,
-        stackTrace: stack,
-      );
+      logger.e('Error initializing playback sync', error: e, stackTrace: stack);
     }
 
     // Library Scan. The previous try/catch could never fire: an un-awaited
@@ -179,12 +242,9 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
     // logged as an unhandled async error instead of a handled one.
     try {
       await ref.read(libraryServiceProvider).rescanLibraries();
+      await ref.read(libraryServiceProvider).startWatchingLibraries();
     } catch (e, stack) {
-      logger.e(
-        'Error starting library rescan',
-        error: e,
-        stackTrace: stack,
-      );
+      logger.e('Error starting library rescan', error: e, stackTrace: stack);
     }
 
     // Updates (does its own error handling).
@@ -225,6 +285,40 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
     }
   }
 
+  void _scheduleSaveWindowBounds() {
+    _boundsDebounce?.cancel();
+    _boundsDebounce = Timer(const Duration(milliseconds: 400), () async {
+      if (!mounted) return;
+      final isMaximized = await windowManager.isMaximized();
+      if (isMaximized) {
+        ref.read(appSettingsProvider.notifier).setWindowBounds(maximized: true);
+        return;
+      }
+      final bounds = await windowManager.getBounds();
+      ref
+          .read(appSettingsProvider.notifier)
+          .setWindowBounds(
+            width: bounds.width,
+            height: bounds.height,
+            x: bounds.left,
+            y: bounds.top,
+            maximized: false,
+          );
+    });
+  }
+
+  @override
+  void onWindowResized() => _scheduleSaveWindowBounds();
+
+  @override
+  void onWindowMoved() => _scheduleSaveWindowBounds();
+
+  @override
+  void onWindowMaximize() => _scheduleSaveWindowBounds();
+
+  @override
+  void onWindowUnmaximize() => _scheduleSaveWindowBounds();
+
   @override
   void onWindowClose() async {
     if (!await windowManager.isPreventClose()) return;
@@ -244,6 +338,9 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(appSettingsProvider.select((s) => s.libraryPaths), (_, _) {
+      unawaited(ref.read(libraryServiceProvider).startWatchingLibraries());
+    });
     final settings = ref.watch(appSettingsProvider);
     final index = ref.watch(navigationIndexProvider);
 
@@ -264,7 +361,7 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
       home: Stack(
         children: [
           NavigationView(
-            titleBar: const TitleBar(
+            titleBar: TitleBar(
               height: 32,
               title: DragToMoveArea(
                 child: Row(
@@ -272,10 +369,21 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Padding(
-                        padding: EdgeInsets.only(left: 12),
-                        child: Text(
-                          'CantoSync',
-                          style: TextStyle(fontSize: 12),
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset(
+                              'assets/logo.png',
+                              width: 16,
+                              height: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'CantoSync',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -297,7 +405,10 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
                 PaneItem(
                   icon: const Icon(FluentIcons.music_in_collection),
                   title: const Text('Player'),
-                  body: const PlayerScreen(),
+                  body: PlayerScreen(
+                    onBrowseLibrary: () =>
+                        ref.read(navigationIndexProvider.notifier).setIndex(0),
+                  ),
                 ),
                 PaneItem(
                   icon: const Icon(FluentIcons.pie_double),
@@ -331,9 +442,8 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
                   bottom: MediaQuery.viewPaddingOf(context).bottom,
                 ),
                 child: MiniPlayer(
-                  onTap: () => ref
-                      .read(navigationIndexProvider.notifier)
-                      .setIndex(1),
+                  onTap: () =>
+                      ref.read(navigationIndexProvider.notifier).setIndex(1),
                 ),
               ),
             ),

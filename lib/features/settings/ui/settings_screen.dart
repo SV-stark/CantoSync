@@ -46,7 +46,8 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _pickFolder(BuildContext context, WidgetRef ref) async {
     String? result;
     try {
-      result = await FilePicker.getDirectoryPath();
+      final uri = await FilePicker.pickDirectory();
+      result = uri?.toFilePath();
     } catch (e, stack) {
       logger.e('Folder picker failed', error: e, stackTrace: stack);
       if (!context.mounted) return;

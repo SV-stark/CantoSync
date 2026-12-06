@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:window_manager/legacy.dart';
 

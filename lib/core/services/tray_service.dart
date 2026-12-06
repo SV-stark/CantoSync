@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:io';
 import 'package:tray_manager/legacy.dart';
 import 'package:window_manager/legacy.dart';

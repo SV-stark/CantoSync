@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:canto_sync/core/data/isar_provider.dart';
 import 'package:canto_sync/core/data/keyboard_shortcuts.dart';
 import 'package:canto_sync/core/services/app_settings_service.dart';

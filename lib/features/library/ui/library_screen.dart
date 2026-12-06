@@ -109,7 +109,8 @@ class LibraryScreen extends HookConsumerWidget {
     }, const []);
 
     Future<void> pickFolder() async {
-      String? selectedDirectory = await FilePicker.getDirectoryPath();
+      final selectedUri = await FilePicker.pickDirectory();
+      final selectedDirectory = selectedUri?.toFilePath();
       if (selectedDirectory != null) {
         ref
             .read(appSettingsProvider.notifier)

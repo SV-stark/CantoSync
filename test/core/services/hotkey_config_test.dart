@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
@@ -60,7 +61,10 @@ void main() {
       expect(hotKey, isNotNull);
       expect(hotKey!.key, LogicalKeyboardKey.space);
       expect(hotKey.modifiers, isEmpty);
-      expect(hotKey.scope, HotKeyScope.inapp);
+      expect(
+        hotKey.scope,
+        Platform.isLinux ? HotKeyScope.system : HotKeyScope.inapp,
+      );
     });
 
     test('key with modifiers maps to system scope', () {

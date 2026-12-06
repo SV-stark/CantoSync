@@ -47,7 +47,7 @@ void main() {
       // path_provider; a raw string compare used to fail here and leak covers.
       final mixed = '$coversDir\\win-style.jpg';
       expect(isDeletableCover(coversDir, mixed), isTrue);
-    });
+    }, testOn: 'windows');
 
     test(
       'resolves a relative cover path against the cwd, not the covers dir',

@@ -7,6 +7,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:canto_sync/features/library/data/book.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
+import 'package:canto_sync/core/services/playback_state.dart';
 import 'package:canto_sync/core/services/playback_sync_service.dart';
 import 'package:canto_sync/core/services/app_settings_service.dart';
 import 'package:canto_sync/features/library/ui/metadata_editor.dart';
@@ -61,7 +62,8 @@ class LibraryScreen extends HookConsumerWidget {
     final collectionsAsync = ref.watch(libraryCollectionsProvider);
     final sortOption = ref.watch(librarySortModeProvider);
     final statusFilter = ref.watch(libraryStatusFilterModeProvider);
-    final hasMiniPlayer = ref.watch(currentBookPathProvider) != null;
+    final hasMiniPlayer =
+        ref.watch(playbackStateProvider.select((s) => s.currentPath)) != null;
     final selection = ref.watch(librarySelectionProvider);
     final collectionStats = ref.watch(libraryCollectionCountsProvider).value;
     final isSidebarCollapsed = useState(false);
@@ -732,7 +734,9 @@ class _BookListTileState extends ConsumerState<_BookListTile> {
     final book = widget.book;
     final selection = ref.watch(librarySelectionProvider);
     final isSelected = book.path != null && selection.paths.contains(book.path);
-    final currentBookPath = ref.watch(currentBookPathProvider);
+    final currentBookPath = ref.watch(
+      playbackStateProvider.select((s) => s.currentPath),
+    );
     final isNowPlaying = book.path != null && currentBookPath == book.path;
 
     return FlyoutTarget(
@@ -1032,7 +1036,9 @@ class _BookCardState extends ConsumerState<BookCard> {
     final semanticColors = context.semanticColors;
     final selection = ref.watch(librarySelectionProvider);
     final isSelected = book.path != null && selection.paths.contains(book.path);
-    final currentBookPath = ref.watch(currentBookPathProvider);
+    final currentBookPath = ref.watch(
+      playbackStateProvider.select((s) => s.currentPath),
+    );
     final isNowPlaying = book.path != null && currentBookPath == book.path;
 
     return FlyoutTarget(

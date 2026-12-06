@@ -41,7 +41,7 @@ final class KeyboardShortcutsProvider
   }
 }
 
-String _$keyboardShortcutsHash() => r'0f6e31b1c58899dd4dcc3518fb61ad0736abb0ff';
+String _$keyboardShortcutsHash() => r'302f1e0e7c83204be78398f4d55acb9da61a6743';
 
 abstract class _$KeyboardShortcuts extends $Notifier<List<KeyboardShortcut>> {
   List<KeyboardShortcut> build();

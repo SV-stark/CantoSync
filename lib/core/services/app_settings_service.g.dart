@@ -17,96 +17,116 @@ const IsarAppSettingsSchema = CollectionSchema(
   name: r'IsarAppSettings',
   id: -9223260734181630302,
   properties: {
-    r'audioPreset': PropertySchema(
+    r'audioDevice': PropertySchema(
       id: 0,
+      name: r'audioDevice',
+      type: IsarType.string,
+    ),
+    r'audioPreset': PropertySchema(
+      id: 1,
       name: r'audioPreset',
       type: IsarType.byte,
       enumMap: _IsarAppSettingsaudioPresetEnumValueMap,
     ),
     r'autoPlayNextInSeries': PropertySchema(
-      id: 1,
+      id: 2,
       name: r'autoPlayNextInSeries',
       type: IsarType.bool,
     ),
     r'dailyGoalMinutes': PropertySchema(
-      id: 2,
+      id: 3,
       name: r'dailyGoalMinutes',
       type: IsarType.long,
     ),
+    r'dynamicNormalization': PropertySchema(
+      id: 4,
+      name: r'dynamicNormalization',
+      type: IsarType.bool,
+    ),
     r'libraryPaths': PropertySchema(
-      id: 3,
+      id: 5,
       name: r'libraryPaths',
       type: IsarType.stringList,
     ),
     r'loudnessNormalization': PropertySchema(
-      id: 4,
+      id: 6,
       name: r'loudnessNormalization',
       type: IsarType.bool,
     ),
+    r'monoAudio': PropertySchema(
+      id: 7,
+      name: r'monoAudio',
+      type: IsarType.bool,
+    ),
     r'playerThemeMode': PropertySchema(
-      id: 5,
+      id: 8,
       name: r'playerThemeMode',
       type: IsarType.byte,
       enumMap: _IsarAppSettingsplayerThemeModeEnumValueMap,
     ),
     r'showCoverReflection': PropertySchema(
-      id: 6,
+      id: 9,
       name: r'showCoverReflection',
       type: IsarType.bool,
     ),
     r'showWaveform': PropertySchema(
-      id: 7,
+      id: 10,
       name: r'showWaveform',
       type: IsarType.bool,
     ),
     r'skipBackwardSeconds': PropertySchema(
-      id: 8,
+      id: 11,
       name: r'skipBackwardSeconds',
       type: IsarType.long,
     ),
     r'skipForwardSeconds': PropertySchema(
-      id: 9,
+      id: 12,
       name: r'skipForwardSeconds',
       type: IsarType.long,
     ),
     r'skipSilence': PropertySchema(
-      id: 10,
+      id: 13,
       name: r'skipSilence',
       type: IsarType.bool,
     ),
     r'smartRewindEnabled': PropertySchema(
-      id: 11,
+      id: 14,
       name: r'smartRewindEnabled',
       type: IsarType.bool,
     ),
     r'smartRewindSeconds': PropertySchema(
-      id: 12,
+      id: 15,
       name: r'smartRewindSeconds',
       type: IsarType.long,
     ),
     r'themeMode': PropertySchema(
-      id: 13,
+      id: 16,
       name: r'themeMode',
       type: IsarType.byte,
       enumMap: _IsarAppSettingsthemeModeEnumValueMap,
     ),
+    r'voiceClarity': PropertySchema(
+      id: 17,
+      name: r'voiceClarity',
+      type: IsarType.bool,
+    ),
     r'windowHeight': PropertySchema(
-      id: 14,
+      id: 18,
       name: r'windowHeight',
       type: IsarType.double,
     ),
     r'windowMaximized': PropertySchema(
-      id: 15,
+      id: 19,
       name: r'windowMaximized',
       type: IsarType.bool,
     ),
     r'windowWidth': PropertySchema(
-      id: 16,
+      id: 20,
       name: r'windowWidth',
       type: IsarType.double,
     ),
-    r'windowX': PropertySchema(id: 17, name: r'windowX', type: IsarType.double),
-    r'windowY': PropertySchema(id: 18, name: r'windowY', type: IsarType.double),
+    r'windowX': PropertySchema(id: 21, name: r'windowX', type: IsarType.double),
+    r'windowY': PropertySchema(id: 22, name: r'windowY', type: IsarType.double),
   },
 
   estimateSize: _isarAppSettingsEstimateSize,
@@ -130,6 +150,7 @@ int _isarAppSettingsEstimateSize(
   Map<Type, List<int>> allOffsets,
 ) {
   var bytesCount = offsets.last;
+  bytesCount += 3 + object.audioDevice.length * 3;
   bytesCount += 3 + object.libraryPaths.length * 3;
   {
     for (var i = 0; i < object.libraryPaths.length; i++) {
@@ -146,25 +167,29 @@ void _isarAppSettingsSerialize(
   List<int> offsets,
   Map<Type, List<int>> allOffsets,
 ) {
-  writer.writeByte(offsets[0], object.audioPreset.index);
-  writer.writeBool(offsets[1], object.autoPlayNextInSeries);
-  writer.writeLong(offsets[2], object.dailyGoalMinutes);
-  writer.writeStringList(offsets[3], object.libraryPaths);
-  writer.writeBool(offsets[4], object.loudnessNormalization);
-  writer.writeByte(offsets[5], object.playerThemeMode.index);
-  writer.writeBool(offsets[6], object.showCoverReflection);
-  writer.writeBool(offsets[7], object.showWaveform);
-  writer.writeLong(offsets[8], object.skipBackwardSeconds);
-  writer.writeLong(offsets[9], object.skipForwardSeconds);
-  writer.writeBool(offsets[10], object.skipSilence);
-  writer.writeBool(offsets[11], object.smartRewindEnabled);
-  writer.writeLong(offsets[12], object.smartRewindSeconds);
-  writer.writeByte(offsets[13], object.themeMode.index);
-  writer.writeDouble(offsets[14], object.windowHeight);
-  writer.writeBool(offsets[15], object.windowMaximized);
-  writer.writeDouble(offsets[16], object.windowWidth);
-  writer.writeDouble(offsets[17], object.windowX);
-  writer.writeDouble(offsets[18], object.windowY);
+  writer.writeString(offsets[0], object.audioDevice);
+  writer.writeByte(offsets[1], object.audioPreset.index);
+  writer.writeBool(offsets[2], object.autoPlayNextInSeries);
+  writer.writeLong(offsets[3], object.dailyGoalMinutes);
+  writer.writeBool(offsets[4], object.dynamicNormalization);
+  writer.writeStringList(offsets[5], object.libraryPaths);
+  writer.writeBool(offsets[6], object.loudnessNormalization);
+  writer.writeBool(offsets[7], object.monoAudio);
+  writer.writeByte(offsets[8], object.playerThemeMode.index);
+  writer.writeBool(offsets[9], object.showCoverReflection);
+  writer.writeBool(offsets[10], object.showWaveform);
+  writer.writeLong(offsets[11], object.skipBackwardSeconds);
+  writer.writeLong(offsets[12], object.skipForwardSeconds);
+  writer.writeBool(offsets[13], object.skipSilence);
+  writer.writeBool(offsets[14], object.smartRewindEnabled);
+  writer.writeLong(offsets[15], object.smartRewindSeconds);
+  writer.writeByte(offsets[16], object.themeMode.index);
+  writer.writeBool(offsets[17], object.voiceClarity);
+  writer.writeDouble(offsets[18], object.windowHeight);
+  writer.writeBool(offsets[19], object.windowMaximized);
+  writer.writeDouble(offsets[20], object.windowWidth);
+  writer.writeDouble(offsets[21], object.windowX);
+  writer.writeDouble(offsets[22], object.windowY);
 }
 
 IsarAppSettings _isarAppSettingsDeserialize(
@@ -174,38 +199,42 @@ IsarAppSettings _isarAppSettingsDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = IsarAppSettings();
+  object.audioDevice = reader.readString(offsets[0]);
   object.audioPreset =
       _IsarAppSettingsaudioPresetValueEnumMap[reader.readByteOrNull(
-        offsets[0],
+        offsets[1],
       )] ??
       AudioPreset.flat;
-  object.autoPlayNextInSeries = reader.readBool(offsets[1]);
-  object.dailyGoalMinutes = reader.readLong(offsets[2]);
+  object.autoPlayNextInSeries = reader.readBool(offsets[2]);
+  object.dailyGoalMinutes = reader.readLong(offsets[3]);
+  object.dynamicNormalization = reader.readBool(offsets[4]);
   object.id = id;
-  object.libraryPaths = reader.readStringList(offsets[3]) ?? [];
-  object.loudnessNormalization = reader.readBool(offsets[4]);
+  object.libraryPaths = reader.readStringList(offsets[5]) ?? [];
+  object.loudnessNormalization = reader.readBool(offsets[6]);
+  object.monoAudio = reader.readBool(offsets[7]);
   object.playerThemeMode =
       _IsarAppSettingsplayerThemeModeValueEnumMap[reader.readByteOrNull(
-        offsets[5],
+        offsets[8],
       )] ??
       PlayerThemeMode.standard;
-  object.showCoverReflection = reader.readBool(offsets[6]);
-  object.showWaveform = reader.readBool(offsets[7]);
-  object.skipBackwardSeconds = reader.readLong(offsets[8]);
-  object.skipForwardSeconds = reader.readLong(offsets[9]);
-  object.skipSilence = reader.readBool(offsets[10]);
-  object.smartRewindEnabled = reader.readBool(offsets[11]);
-  object.smartRewindSeconds = reader.readLong(offsets[12]);
+  object.showCoverReflection = reader.readBool(offsets[9]);
+  object.showWaveform = reader.readBool(offsets[10]);
+  object.skipBackwardSeconds = reader.readLong(offsets[11]);
+  object.skipForwardSeconds = reader.readLong(offsets[12]);
+  object.skipSilence = reader.readBool(offsets[13]);
+  object.smartRewindEnabled = reader.readBool(offsets[14]);
+  object.smartRewindSeconds = reader.readLong(offsets[15]);
   object.themeMode =
       _IsarAppSettingsthemeModeValueEnumMap[reader.readByteOrNull(
-        offsets[13],
+        offsets[16],
       )] ??
       ThemeMode.system;
-  object.windowHeight = reader.readDoubleOrNull(offsets[14]);
-  object.windowMaximized = reader.readBool(offsets[15]);
-  object.windowWidth = reader.readDoubleOrNull(offsets[16]);
-  object.windowX = reader.readDoubleOrNull(offsets[17]);
-  object.windowY = reader.readDoubleOrNull(offsets[18]);
+  object.voiceClarity = reader.readBool(offsets[17]);
+  object.windowHeight = reader.readDoubleOrNull(offsets[18]);
+  object.windowMaximized = reader.readBool(offsets[19]);
+  object.windowWidth = reader.readDoubleOrNull(offsets[20]);
+  object.windowX = reader.readDoubleOrNull(offsets[21]);
+  object.windowY = reader.readDoubleOrNull(offsets[22]);
   return object;
 }
 
@@ -217,54 +246,62 @@ P _isarAppSettingsDeserializeProp<P>(
 ) {
   switch (propertyId) {
     case 0:
+      return (reader.readString(offset)) as P;
+    case 1:
       return (_IsarAppSettingsaudioPresetValueEnumMap[reader.readByteOrNull(
                 offset,
               )] ??
               AudioPreset.flat)
           as P;
-    case 1:
-      return (reader.readBool(offset)) as P;
     case 2:
-      return (reader.readLong(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 3:
-      return (reader.readStringList(offset) ?? []) as P;
+      return (reader.readLong(offset)) as P;
     case 4:
       return (reader.readBool(offset)) as P;
     case 5:
-      return (_IsarAppSettingsplayerThemeModeValueEnumMap[reader.readByteOrNull(
-                offset,
-              )] ??
-              PlayerThemeMode.standard)
-          as P;
+      return (reader.readStringList(offset) ?? []) as P;
     case 6:
       return (reader.readBool(offset)) as P;
     case 7:
       return (reader.readBool(offset)) as P;
     case 8:
-      return (reader.readLong(offset)) as P;
+      return (_IsarAppSettingsplayerThemeModeValueEnumMap[reader.readByteOrNull(
+                offset,
+              )] ??
+              PlayerThemeMode.standard)
+          as P;
     case 9:
-      return (reader.readLong(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 10:
       return (reader.readBool(offset)) as P;
     case 11:
-      return (reader.readBool(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 12:
       return (reader.readLong(offset)) as P;
     case 13:
+      return (reader.readBool(offset)) as P;
+    case 14:
+      return (reader.readBool(offset)) as P;
+    case 15:
+      return (reader.readLong(offset)) as P;
+    case 16:
       return (_IsarAppSettingsthemeModeValueEnumMap[reader.readByteOrNull(
                 offset,
               )] ??
               ThemeMode.system)
           as P;
-    case 14:
-      return (reader.readDoubleOrNull(offset)) as P;
-    case 15:
-      return (reader.readBool(offset)) as P;
-    case 16:
-      return (reader.readDoubleOrNull(offset)) as P;
     case 17:
-      return (reader.readDoubleOrNull(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 18:
+      return (reader.readDoubleOrNull(offset)) as P;
+    case 19:
+      return (reader.readBool(offset)) as P;
+    case 20:
+      return (reader.readDoubleOrNull(offset)) as P;
+    case 21:
+      return (reader.readDoubleOrNull(offset)) as P;
+    case 22:
       return (reader.readDoubleOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -404,6 +441,147 @@ extension IsarAppSettingsQueryWhere
 extension IsarAppSettingsQueryFilter
     on QueryBuilder<IsarAppSettings, IsarAppSettings, QFilterCondition> {
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceEqualTo(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'audioDevice',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'audioDevice',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'audioDevice',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'audioDevice',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'audioDevice',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'audioDevice',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'audioDevice',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'audioDevice',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'audioDevice', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  audioDeviceIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'audioDevice', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
   audioPresetEqualTo(AudioPreset value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -520,6 +698,18 @@ extension IsarAppSettingsQueryFilter
           includeLower: includeLower,
           upper: upper,
           includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  dynamicNormalizationEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'dynamicNormalization',
+          value: value,
         ),
       );
     });
@@ -782,6 +972,15 @@ extension IsarAppSettingsQueryFilter
           property: r'loudnessNormalization',
           value: value,
         ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  monoAudioEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'monoAudio', value: value),
       );
     });
   }
@@ -1093,6 +1292,15 @@ extension IsarAppSettingsQueryFilter
           upper: upper,
           includeUpper: includeUpper,
         ),
+      );
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterFilterCondition>
+  voiceClarityEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'voiceClarity', value: value),
       );
     });
   }
@@ -1488,6 +1696,20 @@ extension IsarAppSettingsQueryLinks
 extension IsarAppSettingsQuerySortBy
     on QueryBuilder<IsarAppSettings, IsarAppSettings, QSortBy> {
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByAudioDevice() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'audioDevice', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByAudioDeviceDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'audioDevice', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
   sortByAudioPreset() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'audioPreset', Sort.asc);
@@ -1530,6 +1752,20 @@ extension IsarAppSettingsQuerySortBy
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByDynamicNormalization() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'dynamicNormalization', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByDynamicNormalizationDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'dynamicNormalization', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
   sortByLoudnessNormalization() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'loudnessNormalization', Sort.asc);
@@ -1540,6 +1776,20 @@ extension IsarAppSettingsQuerySortBy
   sortByLoudnessNormalizationDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'loudnessNormalization', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByMonoAudio() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'monoAudio', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByMonoAudioDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'monoAudio', Sort.desc);
     });
   }
 
@@ -1670,6 +1920,20 @@ extension IsarAppSettingsQuerySortBy
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByVoiceClarity() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'voiceClarity', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  sortByVoiceClarityDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'voiceClarity', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
   sortByWindowHeight() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'windowHeight', Sort.asc);
@@ -1741,6 +2005,20 @@ extension IsarAppSettingsQuerySortBy
 extension IsarAppSettingsQuerySortThenBy
     on QueryBuilder<IsarAppSettings, IsarAppSettings, QSortThenBy> {
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByAudioDevice() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'audioDevice', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByAudioDeviceDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'audioDevice', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
   thenByAudioPreset() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'audioPreset', Sort.asc);
@@ -1782,6 +2060,20 @@ extension IsarAppSettingsQuerySortThenBy
     });
   }
 
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByDynamicNormalization() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'dynamicNormalization', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByDynamicNormalizationDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'dynamicNormalization', Sort.desc);
+    });
+  }
+
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy> thenById() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'id', Sort.asc);
@@ -1805,6 +2097,20 @@ extension IsarAppSettingsQuerySortThenBy
   thenByLoudnessNormalizationDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'loudnessNormalization', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByMonoAudio() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'monoAudio', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByMonoAudioDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'monoAudio', Sort.desc);
     });
   }
 
@@ -1935,6 +2241,20 @@ extension IsarAppSettingsQuerySortThenBy
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByVoiceClarity() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'voiceClarity', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
+  thenByVoiceClarityDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'voiceClarity', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QAfterSortBy>
   thenByWindowHeight() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'windowHeight', Sort.asc);
@@ -2006,6 +2326,13 @@ extension IsarAppSettingsQuerySortThenBy
 extension IsarAppSettingsQueryWhereDistinct
     on QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct> {
   QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByAudioDevice({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'audioDevice', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
   distinctByAudioPreset() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'audioPreset');
@@ -2027,6 +2354,13 @@ extension IsarAppSettingsQueryWhereDistinct
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByDynamicNormalization() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'dynamicNormalization');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
   distinctByLibraryPaths() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'libraryPaths');
@@ -2037,6 +2371,13 @@ extension IsarAppSettingsQueryWhereDistinct
   distinctByLoudnessNormalization() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'loudnessNormalization');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByMonoAudio() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'monoAudio');
     });
   }
 
@@ -2104,6 +2445,13 @@ extension IsarAppSettingsQueryWhereDistinct
   }
 
   QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
+  distinctByVoiceClarity() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'voiceClarity');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, IsarAppSettings, QDistinct>
   distinctByWindowHeight() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'windowHeight');
@@ -2147,6 +2495,13 @@ extension IsarAppSettingsQueryProperty
     });
   }
 
+  QueryBuilder<IsarAppSettings, String, QQueryOperations>
+  audioDeviceProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'audioDevice');
+    });
+  }
+
   QueryBuilder<IsarAppSettings, AudioPreset, QQueryOperations>
   audioPresetProperty() {
     return QueryBuilder.apply(this, (query) {
@@ -2168,6 +2523,13 @@ extension IsarAppSettingsQueryProperty
     });
   }
 
+  QueryBuilder<IsarAppSettings, bool, QQueryOperations>
+  dynamicNormalizationProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'dynamicNormalization');
+    });
+  }
+
   QueryBuilder<IsarAppSettings, List<String>, QQueryOperations>
   libraryPathsProperty() {
     return QueryBuilder.apply(this, (query) {
@@ -2179,6 +2541,12 @@ extension IsarAppSettingsQueryProperty
   loudnessNormalizationProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'loudnessNormalization');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, bool, QQueryOperations> monoAudioProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'monoAudio');
     });
   }
 
@@ -2240,6 +2608,12 @@ extension IsarAppSettingsQueryProperty
   themeModeProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'themeMode');
+    });
+  }
+
+  QueryBuilder<IsarAppSettings, bool, QQueryOperations> voiceClarityProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'voiceClarity');
     });
   }
 
@@ -2317,7 +2691,7 @@ final class AppSettingsNotifierProvider
 }
 
 String _$appSettingsNotifierHash() =>
-    r'3ed6f9d8d23fff4cbd54c56ab8dee3820743bc39';
+    r'a141552fcc0f2d9343b36d4963006a6057fce858';
 
 abstract class _$AppSettingsNotifier extends $Notifier<AppSettings> {
   AppSettings build();

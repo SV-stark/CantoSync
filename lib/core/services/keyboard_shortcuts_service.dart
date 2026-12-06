@@ -5,7 +5,7 @@ import 'package:canto_sync/core/services/media_service.dart';
 import 'package:canto_sync/core/services/sleep_timer_service.dart';
 import 'package:canto_sync/core/utils/logger.dart';
 import 'package:isar_community/isar.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'keyboard_shortcuts_service.g.dart';
@@ -152,12 +152,12 @@ class KeyboardShortcuts extends _$KeyboardShortcuts {
         break;
       case ShortcutAction.volumeUp:
         await mediaService.setVolume(
-          (mediaService.volume + 5).clamp(0.0, 100.0),
+          (mediaService.volume + 5).clamp(0.0, MediaService.maxVolume),
         );
         break;
       case ShortcutAction.volumeDown:
         await mediaService.setVolume(
-          (mediaService.volume - 5).clamp(0.0, 100.0),
+          (mediaService.volume - 5).clamp(0.0, MediaService.maxVolume),
         );
         break;
       case ShortcutAction.volumeMute:

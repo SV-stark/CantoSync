@@ -1,15 +1,14 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:rxdart/rxdart.dart';
 import 'package:canto_sync/core/services/app_settings_service.dart';
 import 'package:canto_sync/core/services/backup_service.dart';
 import 'package:canto_sync/core/services/media_service.dart';
-import 'package:canto_sync/features/library/data/library_service.dart';
+import 'package:canto_sync/core/services/playback_state.dart';
 import 'package:canto_sync/core/services/playback_sync_service.dart';
 import 'package:canto_sync/features/library/data/book.dart';
+import 'package:canto_sync/features/library/data/library_service.dart';
 import 'package:canto_sync/features/player/ui/widgets/ambient_background.dart';
 import 'package:canto_sync/features/player/ui/widgets/glass_player_card.dart';
 import 'package:canto_sync/features/player/ui/widgets/cover_art_with_reflection.dart';
@@ -20,185 +19,6 @@ import 'package:canto_sync/core/services/sleep_timer_service.dart';
 import 'package:canto_sync/features/library/ui/metadata_editor.dart';
 import 'package:canto_sync/core/utils/format_duration.dart';
 import 'package:canto_sync/core/constants/app_constants.dart';
-
-// Stream Providers
-final playerPositionProvider = StreamProvider.autoDispose<Duration>((ref) {
-  final service = ref.watch(mediaServiceProvider);
-  return service.positionStream;
-});
-
-final playerDurationProvider = StreamProvider.autoDispose<Duration>((ref) {
-  final service = ref.watch(mediaServiceProvider);
-  return service.durationStream;
-});
-
-final playerVolumeProvider = StreamProvider.autoDispose<double>((ref) {
-  final service = ref.watch(mediaServiceProvider);
-  return service.volumeStream;
-});
-
-final playerPlayingProvider = StreamProvider.autoDispose<bool>((ref) {
-  final service = ref.watch(mediaServiceProvider);
-  return service.playingStream.startWith(service.isPlaying);
-});
-
-final playerTotalDurationProvider = StreamProvider.autoDispose<Duration>((ref) {
-  final service = ref.watch(mediaServiceProvider);
-  return service.totalDurationStream.startWith(service.lastTotalDuration);
-});
-
-final playerRateProvider = StreamProvider.autoDispose<double>((ref) {
-  final service = ref.watch(mediaServiceProvider);
-  return service.rateStream.startWith(service.playRate);
-});
-
-final currentBookProvider = FutureProvider.autoDispose<Book?>((ref) async {
-  final path = ref.watch(currentBookPathProvider);
-  if (path == null) return null;
-  final books = ref.watch(libraryBooksProvider).value ?? [];
-  return books.where((b) => b.path == path).firstOrNull;
-});
-
-final playlistProvider = StreamProvider.autoDispose<Playlist>((ref) {
-  final service = ref.watch(mediaServiceProvider);
-  return service.playlistStream;
-});
-
-final playerChaptersProvider = StreamProvider.autoDispose<List<Chapter>>((ref) {
-  final service = ref.watch(mediaServiceProvider);
-  return service.chaptersStream.startWith(service.lastChapters);
-});
-
-class PlayerPlaybackProgress {
-  const PlayerPlaybackProgress({
-    required this.currentChapter,
-    required this.chapterPosition,
-    required this.chapterDuration,
-    required this.percentageText,
-    required this.totalDuration,
-    required this.position,
-    required this.duration,
-    required this.globalPositionSeconds,
-    required this.isMultiFile,
-  });
-
-  final Chapter? currentChapter;
-  final Duration chapterPosition;
-  final Duration chapterDuration;
-  final String percentageText;
-  final Duration totalDuration;
-  final Duration position;
-  final Duration duration;
-  final double globalPositionSeconds;
-  final bool isMultiFile;
-}
-
-final playerPlaybackProgressProvider =
-    Provider.autoDispose<PlayerPlaybackProgress>((ref) {
-      final currentBook = ref.watch(currentBookProvider).value;
-      final position = ref.watch(playerPositionProvider).value ?? Duration.zero;
-      final duration = ref.watch(playerDurationProvider).value ?? Duration.zero;
-      var totalDuration =
-          ref.watch(playerTotalDurationProvider).value ?? Duration.zero;
-      final chapters = ref.watch(playerChaptersProvider).value ?? [];
-      final mediaService = ref.watch(mediaServiceProvider);
-      final currentIndex = mediaService.currentIndex;
-
-      // Fallback: If player reports 0 duration (common with heavy m4b or initial load),
-      // use metadata from library scan.
-      final bookDurationSeconds = currentBook?.durationSeconds;
-      if (totalDuration.inSeconds == 0 && bookDurationSeconds != null) {
-        if (bookDurationSeconds > 0) {
-          totalDuration = Duration(
-            milliseconds: (bookDurationSeconds * 1000).toInt(),
-          );
-        }
-      }
-
-      final isMultiFile = mediaService.isPlaylistOpen;
-
-      // Determine current chapter
-      Chapter? currentChapter;
-      if (chapters.isNotEmpty) {
-        if (isMultiFile) {
-          if (currentIndex < chapters.length) {
-            currentChapter = chapters[currentIndex];
-          }
-        } else {
-          final posSeconds = position.inMilliseconds / 1000.0;
-          currentChapter = chapters.lastWhere(
-            (c) =>
-                c.startTime <=
-                posSeconds + AppConstants.chapterMatchingToleranceSeconds,
-            orElse: () => chapters.first,
-          );
-        }
-      }
-
-      // --- Calculations ---
-
-      // 1. Total Progress (Global)
-      double globalPositionSeconds = position.inMilliseconds / 1000.0;
-      if (currentChapter != null && isMultiFile) {
-        globalPositionSeconds += currentChapter.startTime;
-      }
-
-      double totalBookSeconds = totalDuration.inMilliseconds / 1000.0;
-
-      // Percentage
-      String percentageText = '';
-      if (totalBookSeconds > 0) {
-        final percent = (globalPositionSeconds / totalBookSeconds * 100).clamp(
-          0.0,
-          100.0,
-        );
-        percentageText = '${percent.toStringAsFixed(1)}%';
-      }
-
-      // 2. Chapter Progress (Local)
-      Duration chapterPosition = Duration.zero;
-      Duration chapterDuration = duration;
-
-      if (currentChapter != null) {
-        if (isMultiFile) {
-          chapterDuration = duration; // File duration
-          chapterPosition = position; // File position
-        } else {
-          // Single File Chapter Logic
-          final start = Duration(
-            milliseconds: (currentChapter.startTime * 1000).toInt(),
-          );
-          final end = currentChapter.endTime != null
-              ? Duration(milliseconds: (currentChapter.endTime! * 1000).toInt())
-              : duration;
-
-          chapterDuration = end - start;
-          chapterPosition = position - start;
-
-          if (chapterPosition.isNegative) {
-            chapterPosition = Duration.zero;
-          }
-          if (chapterPosition > chapterDuration) {
-            chapterPosition = chapterDuration;
-          }
-        }
-      } else {
-        chapterDuration = duration;
-        chapterPosition = position;
-      }
-
-      return PlayerPlaybackProgress(
-        currentChapter: currentChapter,
-        chapterPosition: chapterPosition,
-        chapterDuration: chapterDuration,
-        percentageText: percentageText,
-        totalDuration: totalDuration,
-        position: position,
-        duration: duration,
-        globalPositionSeconds: globalPositionSeconds,
-        isMultiFile: isMultiFile,
-      );
-    });
 
 enum _SidePanelTab { chapters, bookmarks }
 
@@ -237,21 +57,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Widget build(BuildContext context) {
     final mediaService = ref.watch(mediaServiceProvider);
     final remainingTimer = ref.watch(sleepTimerProvider);
+    final playback = ref.watch(playbackStateProvider);
 
     // Book Info
-    final currentBook = ref.watch(currentBookProvider).value;
-
-    final isPlaying =
-        ref.watch(playerPlayingProvider).value ?? mediaService.isPlaying;
-
-    final progress = ref.watch(playerPlaybackProgressProvider);
-    final currentChapter = progress.currentChapter;
-    final chapterPosition = progress.chapterPosition;
-    final chapterDuration = progress.chapterDuration;
-    final percentageText = progress.percentageText;
-    final totalDuration = progress.totalDuration;
-    final globalPositionSeconds = progress.globalPositionSeconds;
-    final isMultiFile = progress.isMultiFile;
+    final currentBook = playback.currentBook;
+    final isPlaying = playback.isPlaying;
+    final currentChapter = playback.currentChapter;
+    final chapterPosition = playback.chapterPosition;
+    final chapterDuration = playback.chapterDuration;
+    final percentageText = playback.percentageText;
+    final totalDuration = playback.effectiveTotalDuration;
+    final globalPositionSeconds = playback.globalPositionSeconds;
+    final isMultiFile = playback.isPlaylistOpen;
 
     // Slider logic
     double sliderMax = chapterDuration.inMilliseconds.toDouble();
@@ -477,7 +294,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }) {
     final accentColor = FluentTheme.of(context).accentColor;
     final white70 = Colors.white.withValues(alpha: 0.7);
-    final chaptersAsync = ref.watch(playerChaptersProvider);
+    final chapters = ref.watch(playbackStateProvider).chapters;
     final bookmarks = currentBook.bookmarks ?? [];
     final isChapters = _sidePanelTab == _SidePanelTab.chapters;
 
@@ -583,96 +400,84 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           ],
           Expanded(
             child: isChapters
-                ? chaptersAsync.when(
-                    data: (chapters) {
-                      if (chapters.isEmpty) {
-                        return Center(
-                          child: Text(
-                            'No chapters found',
-                            style: TextStyle(color: white70),
-                          ),
-                        );
-                      }
-                      final query = _chapterFilter.toLowerCase();
-                      final indexed = <({int index, Chapter chapter})>[];
-                      for (var i = 0; i < chapters.length; i++) {
-                        if (query.isEmpty ||
-                            chapters[i].title.toLowerCase().contains(query)) {
-                          indexed.add((index: i, chapter: chapters[i]));
-                        }
-                      }
-                      if (indexed.isEmpty) {
-                        return Center(
-                          child: Text(
-                            'No matching chapters',
-                            style: TextStyle(color: white70),
-                          ),
-                        );
-                      }
-                      return ListView.builder(
-                        itemCount: indexed.length,
-                        itemBuilder: (context, idx) {
-                          final entry = indexed[idx];
-                          final chapter = entry.chapter;
-                          final origIndex = entry.index;
-                          final isCurrent = currentChapter == chapter;
-                          final durSec = chapter.durationSeconds;
-                          return ListTile.selectable(
-                            selected: isCurrent,
-                            title: Text(
-                              chapter.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: isCurrent ? accentColor : Colors.white,
-                                fontWeight: isCurrent
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
-                                fontSize: 13,
-                              ),
-                            ),
-                            subtitle: Text(
-                              _formatDuration(
-                                Duration(seconds: chapter.startTime.toInt()),
-                              ),
-                              style: TextStyle(color: white70, fontSize: 11),
-                            ),
-                            trailing: durSec != null && durSec > 0
-                                ? Text(
-                                    _formatDuration(
-                                      Duration(seconds: durSec.round()),
-                                    ),
-                                    style: TextStyle(
-                                      color: white70,
-                                      fontSize: 11,
-                                    ),
-                                  )
-                                : null,
-                            onPressed: () async {
-                              final media = ref.read(mediaServiceProvider);
-                              if (isMultiPlaylist) {
-                                await media.jumpToChapter(origIndex);
-                              } else {
-                                await media.seek(
-                                  Duration(
-                                    milliseconds: (chapter.startTime * 1000)
-                                        .toInt(),
-                                  ),
-                                );
-                              }
-                            },
-                          );
-                        },
+                ? () {
+                    if (chapters.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'No chapters found',
+                          style: TextStyle(color: white70),
+                        ),
                       );
-                    },
-                    loading: () => const Center(child: ProgressRing()),
-                    error: (_, _) => Center(
-                      child: Text(
-                        'Could not load chapters',
-                        style: TextStyle(color: white70),
-                      ),
-                    ),
-                  )
+                    }
+                    final query = _chapterFilter.toLowerCase();
+                    final indexed = <({int index, Chapter chapter})>[];
+                    for (var i = 0; i < chapters.length; i++) {
+                      if (query.isEmpty ||
+                          chapters[i].title.toLowerCase().contains(query)) {
+                        indexed.add((index: i, chapter: chapters[i]));
+                      }
+                    }
+                    if (indexed.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'No matching chapters',
+                          style: TextStyle(color: white70),
+                        ),
+                      );
+                    }
+                    return ListView.builder(
+                      itemCount: indexed.length,
+                      itemBuilder: (context, idx) {
+                        final entry = indexed[idx];
+                        final chapter = entry.chapter;
+                        final origIndex = entry.index;
+                        final isCurrent = currentChapter == chapter;
+                        final durSec = chapter.durationSeconds;
+                        return ListTile.selectable(
+                          selected: isCurrent,
+                          title: Text(
+                            chapter.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isCurrent ? accentColor : Colors.white,
+                              fontWeight: isCurrent
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: Text(
+                            _formatDuration(
+                              Duration(seconds: chapter.startTime.toInt()),
+                            ),
+                            style: TextStyle(color: white70, fontSize: 11),
+                          ),
+                          trailing: durSec != null && durSec > 0
+                              ? Text(
+                                  _formatDuration(
+                                    Duration(seconds: durSec.round()),
+                                  ),
+                                  style: TextStyle(color: white70, fontSize: 11),
+                                )
+                              : null,
+                          onPressed: () async {
+                            final media = ref.read(mediaServiceProvider);
+                            if (isMultiPlaylist) {
+                              await media.jumpToChapter(origIndex);
+                            } else {
+                              await media.seek(
+                                Duration(
+                                  milliseconds: (chapter.startTime * 1000)
+                                      .toInt(),
+                                ),
+                              );
+                            }
+                          },
+                        );
+                      },
+                    );
+                  }()
                 : bookmarks.isEmpty
                 ? Center(
                     child: Text(
@@ -705,7 +510,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         ),
                         subtitle: Text(
                           b.note != null && b.note!.trim().isNotEmpty
-                              ? '${_formatDuration(time)} — ${b.note!.trim()}'
+                              ? '${_formatDuration(time)} â€” ${b.note!.trim()}'
                               : _formatDuration(time),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -841,14 +646,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     if (isWide) {
                       _toggleSidePanel(_SidePanelTab.chapters);
                     } else {
-                      ref.read(playerChaptersProvider).whenData((chapters) {
-                        _showChaptersList(
-                          context,
-                          chapters,
-                          currentChapter,
-                          isMultiPlaylist,
-                        );
-                      });
+                      final chapters = ref.read(playbackStateProvider).chapters;
+                      _showChaptersList(
+                        context,
+                        chapters,
+                        currentChapter,
+                        isMultiPlaylist,
+                      );
                     }
                   }
                 },
@@ -968,8 +772,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         // --- Global Progress Indicator ---
         Builder(
           builder: (context) {
-            final rate =
-                ref.watch(playerRateProvider).value ?? mediaService.playRate;
+            final rate = ref.watch(playbackStateProvider).rate;
             final remainingSec =
                 (totalDuration.inSeconds - globalPositionSeconds).clamp(
                   0.0,
@@ -990,7 +793,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   Flexible(
                     child: Text(
                       rate != 1.0 && totalDuration > Duration.zero
-                          ? 'Total • ${_formatDuration(etaDuration)} left at ${rate.toStringAsFixed(2)}x'
+                          ? 'Total â€¢ ${_formatDuration(etaDuration)} left at ${rate.toStringAsFixed(2)}x'
                           : 'Total Book Progress',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1120,10 +923,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             _FooterButton(
               icon: FluentIcons.playback_rate1x,
               label:
-                  '${(ref.watch(playerRateProvider).value ?? mediaService.playRate).toStringAsFixed(2)}x',
+                  '${ref.watch(playbackStateProvider.select((s) => s.rate)).toStringAsFixed(2)}x',
               onTap: () {
-                final currentRate =
-                    ref.read(playerRateProvider).value ?? mediaService.playRate;
+                final currentRate = ref.read(playbackStateProvider).rate;
                 showDialog(
                   context: context,
                   builder: (context) => _SpeedControlDialog(
@@ -1160,24 +962,41 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               children: [
                 const Icon(FluentIcons.ringer, size: 16, color: Colors.white),
                 const SizedBox(width: 8),
-                SizedBox(
-                  width: 100,
-                  child: StreamBuilder<double>(
-                    stream: mediaService.volumeStream,
-                    initialData: mediaService.volume,
-                    builder: (context, snapshot) {
-                      final vol = snapshot.data ?? 100.0;
-                      return Slider(
-                        value: vol,
-                        min: 0,
-                        max: 100,
-                        onChanged: (v) => mediaService.setVolume(v),
-                        style: SliderThemeData(
-                          thumbRadius: WidgetStateProperty.all(6),
+                StreamBuilder<double>(
+                  stream: mediaService.volumeStream,
+                  initialData: mediaService.volume,
+                  builder: (context, snapshot) {
+                    final vol =
+                        (snapshot.data ?? 100.0).clamp(0.0, MediaService.maxVolume);
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 100,
+                          child: Slider(
+                            value: vol,
+                            min: 0,
+                            max: MediaService.maxVolume,
+                            onChanged: (v) => mediaService.setVolume(v),
+                            style: SliderThemeData(
+                              thumbRadius: WidgetStateProperty.all(6),
+                            ),
+                          ),
                         ),
-                      );
-                    },
-                  ),
+                        const SizedBox(width: 4),
+                        SizedBox(
+                          width: 36,
+                          child: Text(
+                            '${vol.round()}%',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -1198,7 +1017,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           children: AudioPreset.values.map((preset) {
             final isSelected = preset == currentPreset;
             return _EQOption(
-              label: isSelected ? '✓ ${preset.label}' : preset.label,
+              label: isSelected ? 'âœ“ ${preset.label}' : preset.label,
               onTap: () {
                 ref.read(playbackSyncProvider).setBookAudioPreset(preset);
                 Navigator.pop(context);

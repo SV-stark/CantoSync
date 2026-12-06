@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:canto_sync/core/constants/app_constants.dart';
 import 'package:canto_sync/core/services/app_settings_service.dart';
-import 'package:canto_sync/core/services/playback_sync_service.dart';
+import 'package:canto_sync/core/services/playback_state.dart';
 import 'package:canto_sync/core/ui/theme/semantic_colors.dart';
 import 'package:canto_sync/features/stats/data/stats_service.dart';
 import 'package:canto_sync/features/stats/data/listening_stats.dart';
@@ -17,7 +17,8 @@ class StatsScreen extends ConsumerWidget {
     final statsAsync = ref.watch(listeningStatsProvider);
     final selectedRange = ref.watch(statsTimeRangeFilterProvider);
     final goalMinutes = ref.watch(appSettingsProvider).dailyGoalMinutes;
-    final hasMiniPlayer = ref.watch(currentBookPathProvider) != null;
+    final hasMiniPlayer =
+        ref.watch(playbackStateProvider.select((s) => s.currentPath)) != null;
     final bottomPadding = hasMiniPlayer
         ? AppConstants.miniPlayerClearance
         : 16.0;

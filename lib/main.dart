@@ -4,7 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:isar_community/isar.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:system_theme/system_theme.dart';
 import 'package:canto_sync/core/data/isar_provider.dart';
@@ -13,6 +13,7 @@ import 'package:canto_sync/core/services/hotkey_service.dart';
 import 'package:canto_sync/core/services/tray_service.dart';
 import 'package:canto_sync/core/services/update_service.dart';
 import 'package:canto_sync/core/services/media_service.dart';
+import 'package:canto_sync/core/services/playback_state.dart';
 import 'package:canto_sync/core/services/playback_sync_service.dart';
 import 'package:canto_sync/core/utils/format_duration.dart';
 import 'package:canto_sync/features/library/data/library_service.dart';
@@ -134,7 +135,7 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
   }
 
   Future<void> _addQuickBookmark() async {
-    final path = ref.read(currentBookPathProvider);
+    final path = ref.read(playbackStateProvider).currentPath;
     if (path == null) return;
 
     final media = ref.read(mediaServiceProvider);

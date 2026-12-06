@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'package:tray_manager/tray_manager.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:tray_manager/legacy.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:canto_sync/core/services/media_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:canto_sync/core/utils/logger.dart';

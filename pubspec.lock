@@ -317,10 +317,10 @@ packages:
     dependency: "direct main"
     description:
       name: fast_immutable_collections
-      sha256: "524aa3e42d46cec08de11bfc49e39da7baf1877b49f796da198e17f54692530c"
+      sha256: bb69494c71a00575a1eb2627137da31f6d196f1d4dbdd8e457a23c3f390f4708
       url: "https://pub.dev"
     source: hosted
-    version: "12.0.2"
+    version: "12.1.0"
   ffi:
     dependency: transitive
     description:

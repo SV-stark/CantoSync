@@ -276,6 +276,8 @@ List<KeyboardShortcut> getDefaultShortcuts() {
       action: ShortcutAction.toggleViewMode,
       keyValue: 'V',
       ctrl: true,
+      shift: true,
+      // Ctrl+V collides with the OS paste shortcut, so default to Ctrl+Shift+V.
       description: ShortcutAction.descriptions[ShortcutAction.toggleViewMode]!,
     ),
   ];

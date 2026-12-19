@@ -30,7 +30,10 @@ void main() {
             HotKeyModifier.shift,
           ]),
         );
-        expect(hotKey.scope, HotKeyScope.system);
+        expect(
+          hotKey.scope,
+          Platform.isLinux ? HotKeyScope.system : HotKeyScope.inapp,
+        );
       },
     );
 
@@ -67,7 +70,7 @@ void main() {
       );
     });
 
-    test('key with modifiers maps to system scope', () {
+    test('non-media key with modifiers maps to inapp scope on Windows/macOS', () {
       final ctrlBShortcut = KeyboardShortcut(
         action: ShortcutAction.addBookmark,
         keyValue: 'B',
@@ -79,7 +82,10 @@ void main() {
       expect(hotKey, isNotNull);
       expect(hotKey!.key, ctrlBShortcut.logicalKeys!.last);
       expect(hotKey.modifiers, [HotKeyModifier.control]);
-      expect(hotKey.scope, HotKeyScope.system);
+      expect(
+        hotKey.scope,
+        Platform.isLinux ? HotKeyScope.system : HotKeyScope.inapp,
+      );
     });
 
     test('unmappable or empty key returns null (skips registration)', () {

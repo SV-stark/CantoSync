@@ -17,7 +17,42 @@ class BookInfoDialog extends ConsumerStatefulWidget {
 }
 
 class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
+  Book? _updatedBook;
+  bool _isReloadingMetadata = false;
+
+  Book get _book => _updatedBook ?? widget.book;
+
   String _formatDuration(double? seconds) => formatDurationVerbose(seconds);
+
+  Future<void> _reloadMetadataFromFile() async {
+    final path = _book.path;
+    if (path == null || _isReloadingMetadata) return;
+    setState(() => _isReloadingMetadata = true);
+    try {
+      final refreshed = await ref
+          .read(libraryServiceProvider)
+          .reloadBookMetadata(path);
+      if (!mounted) return;
+      if (refreshed != null) {
+        setState(() => _updatedBook = refreshed);
+      }
+      displayInfoBar(
+        context,
+        builder: (context, close) => InfoBar(
+          title: const Text('Metadata Reloaded'),
+          content: const Text(
+            'Imported latest embedded metadata and artwork from file.',
+          ),
+          severity: InfoBarSeverity.success,
+          onClose: close,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isReloadingMetadata = false);
+      }
+    }
+  }
 
   Future<void> _pickNewCover() async {
     final result = await FilePicker.pickFiles(type: FileType.image);
@@ -26,7 +61,7 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
       if (!mounted) return;
       await ref
           .read(libraryServiceProvider)
-          .updateBookCover(widget.book, result.first.path!);
+          .updateBookCover(_book, result.first.path!);
       if (!mounted) return;
       setState(() {}); // Refresh UI
     }
@@ -34,7 +69,7 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final book = widget.book;
+    final book = _book;
     final theme = FluentTheme.of(context);
 
     return ContentDialog(
@@ -172,6 +207,25 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
                 Icon(FluentIcons.play, size: 12),
                 SizedBox(width: 6),
                 Text('Play'),
+              ],
+            ),
+          ),
+        if (book.path != null)
+          Button(
+            onPressed: _isReloadingMetadata ? null : _reloadMetadataFromFile,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_isReloadingMetadata)
+                  const SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: ProgressRing(strokeWidth: 2),
+                  )
+                else
+                  const Icon(FluentIcons.refresh, size: 12),
+                const SizedBox(width: 6),
+                const Text('Reload Metadata'),
               ],
             ),
           ),

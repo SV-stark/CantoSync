@@ -14,39 +14,148 @@ OnlineMetadataService onlineMetadataService(Ref ref) {
   return OnlineMetadataService();
 }
 
+enum MetadataSource {
+  audible('Audible'),
+  openLibrary('Open Library');
+
+  const MetadataSource(this.label);
+  final String label;
+}
+
+enum AudibleRegion {
+  us('com', 'US'),
+  uk('co.uk', 'UK'),
+  au('com.au', 'AU'),
+  ca('ca', 'CA'),
+  de('de', 'DE'),
+  fr('fr', 'FR'),
+  jp('co.jp', 'JP');
+
+  const AudibleRegion(this.tld, this.label);
+  final String tld;
+  final String label;
+}
+
 class OnlineBookResult {
   const OnlineBookResult({
     required this.title,
     this.author,
+    this.narrator,
+    this.description,
+    this.series,
+    this.seriesIndex,
     this.coverUrl,
     this.firstPublishYear,
+    this.source = MetadataSource.openLibrary,
   });
 
   final String title;
   final String? author;
+  final String? narrator;
+  final String? description;
+  final String? series;
+  final int? seriesIndex;
   final String? coverUrl;
   final int? firstPublishYear;
+  final MetadataSource source;
+}
+
+class OnlineSearchOutcome {
+  const OnlineSearchOutcome({
+    required this.results,
+    this.errorMessage,
+  });
+
+  final List<OnlineBookResult> results;
+  final String? errorMessage;
 }
 
 class OnlineMetadataService {
-  Future<List<OnlineBookResult>> searchBooks(String query) async {
+  Future<List<OnlineBookResult>> searchBooks(
+    String query, {
+    MetadataSource source = MetadataSource.audible,
+    AudibleRegion region = AudibleRegion.us,
+  }) async {
+    final outcome = await searchBooksWithStatus(
+      query,
+      source: source,
+      region: region,
+    );
+    return outcome.results;
+  }
+
+  Future<OnlineSearchOutcome> searchBooksWithStatus(
+    String query, {
+    MetadataSource source = MetadataSource.audible,
+    AudibleRegion region = AudibleRegion.us,
+  }) async {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) return const [];
+    if (trimmed.isEmpty) {
+      return const OnlineSearchOutcome(results: []);
+    }
 
     try {
-      final uri = Uri.https('openlibrary.org', '/search.json', {
-        'q': trimmed,
-        'limit': '8',
-      });
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
-      if (response.statusCode != 200) {
-        logger.w('OpenLibrary search returned HTTP ${response.statusCode}');
-        return const [];
+      switch (source) {
+        case MetadataSource.audible:
+          final uri = Uri.https(
+            'api.audible.${region.tld}',
+            '/1.0/catalog/products',
+            {
+              'keywords': trimmed,
+              'num_results': '10',
+              'products_sort_by': 'Relevance',
+              'response_groups':
+                  'contributors,media,product_desc,product_attrs,series',
+            },
+          );
+          final response = await http
+              .get(uri, headers: {'Accept': 'application/json'})
+              .timeout(const Duration(seconds: 12));
+          if (response.statusCode != 200) {
+            logger.w(
+              'Audible (${region.label}) search returned HTTP ${response.statusCode}',
+            );
+            return OnlineSearchOutcome(
+              results: const [],
+              errorMessage:
+                  'Audible (${region.label}) returned HTTP ${response.statusCode}.',
+            );
+          }
+          return OnlineSearchOutcome(
+            results: parseAudibleCatalogResponse(response.body),
+          );
+        case MetadataSource.openLibrary:
+          final uri = Uri.https('openlibrary.org', '/search.json', {
+            'q': trimmed,
+            'limit': '8',
+          });
+          final response = await http
+              .get(uri)
+              .timeout(const Duration(seconds: 12));
+          if (response.statusCode != 200) {
+            logger.w(
+              'OpenLibrary search returned HTTP ${response.statusCode}',
+            );
+            return OnlineSearchOutcome(
+              results: const [],
+              errorMessage:
+                  'Open Library returned HTTP ${response.statusCode}.',
+            );
+          }
+          return OnlineSearchOutcome(
+            results: parseOpenLibrarySearchResponse(response.body),
+          );
       }
-      return parseOpenLibrarySearchResponse(response.body);
     } catch (e, stack) {
-      logger.w('Online metadata search failed', error: e, stackTrace: stack);
-      return const [];
+      logger.w(
+        'Online metadata search failed ($source/${region.label})',
+        error: e,
+        stackTrace: stack,
+      );
+      return OnlineSearchOutcome(
+        results: const [],
+        errorMessage: 'Search failed: $e',
+      );
     }
   }
 
@@ -54,7 +163,7 @@ class OnlineMetadataService {
     try {
       final response = await http
           .get(Uri.parse(coverUrl))
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 12));
       if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
         return null;
       }
@@ -76,6 +185,123 @@ class OnlineMetadataService {
       return null;
     }
   }
+}
+
+String _stripHtml(String input) {
+  return input
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'</p>', caseSensitive: false), '\n\n')
+      .replaceAll(RegExp(r'<[^>]*>'), '')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&nbsp;', ' ')
+      .trim();
+}
+
+List<OnlineBookResult> parseAudibleCatalogResponse(String responseBody) {
+  final decoded = json.decode(responseBody);
+  if (decoded is! Map<String, dynamic>) return const [];
+  final products = decoded['products'];
+  if (products is! List) return const [];
+
+  final results = <OnlineBookResult>[];
+  for (final item in products) {
+    if (item is! Map<String, dynamic>) continue;
+    final title = item['title']?.toString().trim();
+    if (title == null || title.isEmpty) continue;
+
+    String? author;
+    final authors = item['authors'];
+    if (authors is List && authors.isNotEmpty) {
+      final names = authors
+          .whereType<Map<String, dynamic>>()
+          .map((a) => a['name']?.toString().trim())
+          .whereType<String>()
+          .where((n) => n.isNotEmpty)
+          .toList();
+      if (names.isNotEmpty) author = names.join(', ');
+    }
+
+    String? narrator;
+    final narrators = item['narrators'];
+    if (narrators is List && narrators.isNotEmpty) {
+      final names = narrators
+          .whereType<Map<String, dynamic>>()
+          .map((n) => n['name']?.toString().trim())
+          .whereType<String>()
+          .where((n) => n.isNotEmpty)
+          .toList();
+      if (names.isNotEmpty) narrator = names.join(', ');
+    }
+
+    String? description;
+    final rawSummary =
+        item['publisher_summary'] ?? item['merchandising_summary'];
+    if (rawSummary is String && rawSummary.trim().isNotEmpty) {
+      description = _stripHtml(rawSummary);
+    }
+
+    String? seriesName;
+    int? seriesIndex;
+    final seriesList = item['series'];
+    if (seriesList is List && seriesList.isNotEmpty) {
+      final firstSeries = seriesList.first;
+      if (firstSeries is Map<String, dynamic>) {
+        final rawSeriesTitle = firstSeries['title']?.toString().trim();
+        if (rawSeriesTitle != null && rawSeriesTitle.isNotEmpty) {
+          seriesName = rawSeriesTitle;
+        }
+        final seqStr = firstSeries['sequence']?.toString().trim();
+        if (seqStr != null && seqStr.isNotEmpty) {
+          final parsed = double.tryParse(seqStr);
+          if (parsed != null && parsed >= 1) {
+            seriesIndex = parsed.floor();
+          }
+        }
+      }
+    }
+
+    String? coverUrl;
+    final images = item['product_images'];
+    if (images is Map<String, dynamic> && images.isNotEmpty) {
+      for (final size in ['2400', '1000', '500']) {
+        final candidate = images[size]?.toString().trim();
+        if (candidate != null && candidate.isNotEmpty) {
+          coverUrl = candidate;
+          break;
+        }
+      }
+      coverUrl ??= images.values
+          .map((v) => v?.toString().trim())
+          .whereType<String>()
+          .where((v) => v.isNotEmpty)
+          .firstOrNull;
+    }
+
+    int? year;
+    final releaseDate = item['release_date']?.toString().trim();
+    if (releaseDate != null && releaseDate.length >= 4) {
+      year = int.tryParse(releaseDate.substring(0, 4));
+    }
+
+    results.add(
+      OnlineBookResult(
+        title: title,
+        author: author,
+        narrator: narrator,
+        description: description,
+        series: seriesName,
+        seriesIndex: seriesIndex,
+        coverUrl: coverUrl,
+        firstPublishYear: year,
+        source: MetadataSource.audible,
+      ),
+    );
+  }
+  return results;
 }
 
 List<OnlineBookResult> parseOpenLibrarySearchResponse(String responseBody) {
@@ -110,6 +336,7 @@ List<OnlineBookResult> parseOpenLibrarySearchResponse(String responseBody) {
         author: author,
         coverUrl: coverUrl,
         firstPublishYear: year,
+        source: MetadataSource.openLibrary,
       ),
     );
   }

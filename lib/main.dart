@@ -366,31 +366,25 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
           NavigationView(
             titleBar: TitleBar(
               height: 32,
-              title: DragToMoveArea(
-                child: Row(
-                  children: [
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 12),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Image.asset(
-                              'assets/logo.png',
-                              width: 16,
-                              height: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'CantoSync',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        ),
+              title: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        'assets/logo.png',
+                        width: 16,
+                        height: 16,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      const Text(
+                        'CantoSync',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -427,6 +421,15 @@ class _CantoSyncAppState extends ConsumerState<CantoSyncApp>
                 ),
               ],
             ),
+          ),
+          // Full-width drag layer covering the entire title bar except the
+          // 138px window caption button area on the right.
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 138,
+            height: 32,
+            child: DragToMoveArea(child: SizedBox.expand()),
           ),
           const Align(
             alignment: Alignment.topRight,

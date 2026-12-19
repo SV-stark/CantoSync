@@ -164,14 +164,15 @@ HotKey? deriveHotKey(KeyboardShortcut shortcut) {
 
 /// Resolves the registration scope for a hotkey.
 ///
-/// `HotKeyScope.inapp` is only implemented on Windows and macOS; registering
-/// it on Linux silently swallows the key, so unmodified non-media shortcuts
+/// Only media keys are registered system-wide on Windows and macOS so app
+/// shortcuts like Ctrl+B, Ctrl+F, or Ctrl+V never hijack other applications.
+/// `HotKeyScope.inapp` is not implemented on Linux, so non-media shortcuts
 /// fall back to system scope there.
 HotKeyScope resolveHotKeyScope(
   List<HotKeyModifier> modifiers,
   LogicalKeyboardKey mainKey,
 ) {
-  if (modifiers.isNotEmpty || isMediaKey(mainKey)) {
+  if (isMediaKey(mainKey)) {
     return HotKeyScope.system;
   }
   if (Platform.isLinux) {

@@ -55,7 +55,7 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
   }
 
   bool _isSaving = false;
-  bool _isSearchingOnline = false;
+  bool _isReloadingFromFile = false;
   String? _pendingCoverPath;
 
   Future<void> _pickLocalCover() async {
@@ -65,75 +65,83 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
     setState(() => _pendingCoverPath = files.first.path!);
   }
 
-  Future<void> _searchOnline() async {
-    if (_isSearchingOnline) return;
-    final query = [
-      _titleController.text.trim(),
-      _authorController.text.trim(),
-    ].where((s) => s.isNotEmpty).join(' ');
-    if (query.isEmpty) return;
+  Future<void> _reloadFromFile() async {
+    final path = widget.book.path;
+    if (path == null || _isReloadingFromFile) return;
 
-    setState(() => _isSearchingOnline = true);
+    setState(() => _isReloadingFromFile = true);
     try {
-      final results = await ref
-          .read(onlineMetadataServiceProvider)
-          .searchBooks(query);
-      if (!mounted) return;
+      final refreshed = await ref
+          .read(libraryServiceProvider)
+          .reloadBookMetadata(path);
+      if (!mounted || refreshed == null) return;
 
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => ContentDialog(
-          title: const Text('Online Metadata Results'),
-          content: SizedBox(
-            width: 420,
-            height: 320,
-            child: results.isEmpty
-                ? const Center(child: Text('No matching books found.'))
-                : ListView.builder(
-                    itemCount: results.length,
-                    itemBuilder: (context, index) {
-                      final r = results[index];
-                      final year = r.firstPublishYear != null
-                          ? ' (${r.firstPublishYear})'
-                          : '';
-                      return ListTile(
-                        title: Text('${r.title}$year'),
-                        subtitle: Text(r.author ?? 'Unknown Author'),
-                        trailing: r.coverUrl != null
-                            ? const Icon(FluentIcons.photo2, size: 16)
-                            : null,
-                        onPressed: () async {
-                          _titleController.text = r.title;
-                          if (r.author != null && r.author!.isNotEmpty) {
-                            _authorController.text = r.author!;
-                          }
-                          if (r.coverUrl != null) {
-                            final downloaded = await ref
-                                .read(onlineMetadataServiceProvider)
-                                .downloadCoverToCache(r.coverUrl!);
-                            if (downloaded != null && mounted) {
-                              setState(() => _pendingCoverPath = downloaded);
-                            }
-                          }
-                          if (dialogContext.mounted) {
-                            Navigator.pop(dialogContext);
-                          }
-                        },
-                      );
-                    },
-                  ),
+      setState(() {
+        _titleController.text = refreshed.title ?? '';
+        _authorController.text = refreshed.author ?? '';
+        _albumController.text = refreshed.album ?? '';
+        _narratorController.text = refreshed.narrator ?? '';
+        _descriptionController.text = refreshed.description ?? '';
+        _pendingCoverPath = refreshed.coverPath;
+      });
+      displayInfoBar(
+        context,
+        builder: (context, close) => InfoBar(
+          title: const Text('Metadata Reloaded'),
+          content: const Text(
+            'Imported latest embedded metadata and artwork from file.',
           ),
-          actions: [
-            Button(
-              child: const Text('Close'),
-              onPressed: () => Navigator.pop(dialogContext),
-            ),
-          ],
+          severity: InfoBarSeverity.success,
+          onClose: close,
         ),
       );
     } finally {
       if (mounted) {
-        setState(() => _isSearchingOnline = false);
+        setState(() => _isReloadingFromFile = false);
+      }
+    }
+  }
+
+  Future<void> _searchOnline() async {
+    final initialQuery = [
+      _titleController.text.trim(),
+      _authorController.text.trim(),
+    ].where((s) => s.isNotEmpty).join(' ');
+
+    final selected = await showDialog<OnlineBookResult>(
+      context: context,
+      builder: (dialogContext) => _OnlineMetadataSearchDialog(
+        initialQuery: initialQuery,
+        service: ref.read(onlineMetadataServiceProvider),
+      ),
+    );
+    if (selected == null || !mounted) return;
+
+    setState(() {
+      _titleController.text = selected.title;
+      if (selected.author != null && selected.author!.isNotEmpty) {
+        _authorController.text = selected.author!;
+      }
+      if (selected.narrator != null && selected.narrator!.isNotEmpty) {
+        _narratorController.text = selected.narrator!;
+      }
+      if (selected.series != null && selected.series!.isNotEmpty) {
+        _seriesController.text = selected.series!;
+      }
+      if (selected.seriesIndex != null) {
+        _seriesIndexController.text = selected.seriesIndex.toString();
+      }
+      if (selected.description != null && selected.description!.isNotEmpty) {
+        _descriptionController.text = selected.description!;
+      }
+    });
+
+    if (selected.coverUrl != null) {
+      final downloaded = await ref
+          .read(onlineMetadataServiceProvider)
+          .downloadCoverToCache(selected.coverUrl!);
+      if (downloaded != null && mounted) {
+        setState(() => _pendingCoverPath = downloaded);
       }
     }
   }
@@ -363,21 +371,33 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
         ),
       ),
       actions: [
+        if (widget.book.path != null)
+          Button(
+            onPressed: _isReloadingFromFile ? null : _reloadFromFile,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_isReloadingFromFile)
+                  const SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: ProgressRing(strokeWidth: 2),
+                  )
+                else
+                  const Icon(FluentIcons.refresh, size: 12),
+                const SizedBox(width: 6),
+                const Text('Reload File'),
+              ],
+            ),
+          ),
         Button(
-          onPressed: _isSearchingOnline ? null : _searchOnline,
-          child: Row(
+          onPressed: _searchOnline,
+          child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (_isSearchingOnline)
-                const SizedBox(
-                  width: 12,
-                  height: 12,
-                  child: ProgressRing(strokeWidth: 2),
-                )
-              else
-                const Icon(FluentIcons.globe, size: 12),
-              const SizedBox(width: 6),
-              const Text('Search Online'),
+              Icon(FluentIcons.globe, size: 12),
+              SizedBox(width: 6),
+              Text('Search Online'),
             ],
           ),
         ),
@@ -386,6 +406,187 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
           onPressed: () => Navigator.pop(context),
         ),
         FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
+    );
+  }
+}
+
+class _OnlineMetadataSearchDialog extends StatefulWidget {
+  const _OnlineMetadataSearchDialog({
+    required this.initialQuery,
+    required this.service,
+  });
+
+  final String initialQuery;
+  final OnlineMetadataService service;
+
+  @override
+  State<_OnlineMetadataSearchDialog> createState() =>
+      _OnlineMetadataSearchDialogState();
+}
+
+class _OnlineMetadataSearchDialogState
+    extends State<_OnlineMetadataSearchDialog> {
+  late final TextEditingController _queryController;
+  MetadataSource _source = MetadataSource.audible;
+  AudibleRegion _region = AudibleRegion.us;
+  bool _isLoading = false;
+  String? _errorMessage;
+  List<OnlineBookResult> _results = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _queryController = TextEditingController(text: widget.initialQuery);
+    if (widget.initialQuery.trim().isNotEmpty) {
+      _runSearch();
+    }
+  }
+
+  @override
+  void dispose() {
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _runSearch() async {
+    final query = _queryController.text.trim();
+    if (query.isEmpty || _isLoading) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final outcome = await widget.service.searchBooksWithStatus(
+      query,
+      source: _source,
+      region: _region,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _results = outcome.results;
+      _errorMessage = outcome.errorMessage;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ContentDialog(
+      title: const Text('Online Metadata Search'),
+      constraints: const BoxConstraints(maxWidth: 560),
+      content: SizedBox(
+        height: 400,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextBox(
+                    controller: _queryController,
+                    placeholder: 'Title, author, or series...',
+                    onSubmitted: (_) => _runSearch(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _isLoading ? null : _runSearch,
+                  child: const Text('Search'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Text('Source:'),
+                const SizedBox(width: 8),
+                ComboBox<MetadataSource>(
+                  value: _source,
+                  items: MetadataSource.values
+                      .map(
+                        (s) => ComboBoxItem(value: s, child: Text(s.label)),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null || value == _source) return;
+                    setState(() => _source = value);
+                    _runSearch();
+                  },
+                ),
+                if (_source == MetadataSource.audible) ...[
+                  const SizedBox(width: 16),
+                  const Text('Region:'),
+                  const SizedBox(width: 8),
+                  ComboBox<AudibleRegion>(
+                    value: _region,
+                    items: AudibleRegion.values
+                        .map(
+                          (r) => ComboBoxItem(value: r, child: Text(r.label)),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null || value == _region) return;
+                      setState(() => _region = value);
+                      _runSearch();
+                    },
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InfoBar(
+                  title: const Text('Search Error'),
+                  content: Text(_errorMessage!),
+                  severity: InfoBarSeverity.warning,
+                ),
+              ),
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: ProgressRing())
+                  : _results.isEmpty
+                  ? const Center(child: Text('No matching books found.'))
+                  : ListView.builder(
+                      itemCount: _results.length,
+                      itemBuilder: (context, index) {
+                        final r = _results[index];
+                        final year = r.firstPublishYear != null
+                            ? ' (${r.firstPublishYear})'
+                            : '';
+                        final subtitleParts = <String>[
+                          r.author ?? 'Unknown Author',
+                          if (r.narrator != null && r.narrator!.isNotEmpty)
+                            'Narrated by ${r.narrator}',
+                          if (r.series != null && r.series!.isNotEmpty)
+                            '${r.series}${r.seriesIndex != null ? ' #${r.seriesIndex}' : ''}',
+                        ];
+                        return ListTile(
+                          title: Text('${r.title}$year'),
+                          subtitle: Text(
+                            subtitleParts.join(' • '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: r.coverUrl != null
+                              ? const Icon(FluentIcons.photo2, size: 16)
+                              : null,
+                          onPressed: () => Navigator.pop(context, r),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        Button(
+          child: const Text('Close'),
+          onPressed: () => Navigator.pop(context),
+        ),
       ],
     );
   }

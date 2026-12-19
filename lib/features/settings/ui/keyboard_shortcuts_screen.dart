@@ -24,6 +24,13 @@ class _KeyboardShortcutsScreenState
 
     return ScaffoldPage(
       header: PageHeader(
+        leading: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: IconButton(
+            icon: const Icon(FluentIcons.back, size: 16),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
         title: const Text('Keyboard Shortcuts'),
         commandBar: Button(
           child: const Text('Reset to Defaults'),

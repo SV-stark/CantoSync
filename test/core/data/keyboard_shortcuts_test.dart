@@ -83,6 +83,15 @@ void main() {
       );
       expect(playPause.keyValue, 'Space');
     });
+
+    test('toggle_view_mode does not default to Ctrl+V', () {
+      final shortcuts = getDefaultShortcuts();
+      final toggleView = shortcuts.firstWhere(
+        (s) => s.action == ShortcutAction.toggleViewMode,
+      );
+      expect(toggleView.shortcutString, isNot('Ctrl+V'));
+      expect(toggleView.shortcutString, 'Ctrl+Shift+V');
+    });
   });
 
   group('ShortcutAction', () {

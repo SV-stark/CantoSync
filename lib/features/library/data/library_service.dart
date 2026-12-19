@@ -681,6 +681,36 @@ class LibraryService {
     return _scanDirectory(path, forceUpdate: forceUpdate);
   }
 
+  /// Re-reads embedded metadata, chapters, duration, and cover art from disk
+  /// for a single book without affecting listening progress, bookmarks, or
+  /// collections.
+  Future<Book?> reloadBookMetadata(String path) async {
+    final existing = await getBookByPath(path);
+    if (existing == null) return null;
+
+    final isDir = existing.isDirectory ?? false;
+    List<String>? audioFiles = existing.audioFiles;
+    if (isDir) {
+      final groups = await Isolate.run(() => performFileScan(path));
+      final found = groups[path];
+      if (found != null && found.isNotEmpty) {
+        found.sort();
+        audioFiles = found;
+      }
+    } else if (audioFiles == null || audioFiles.isEmpty) {
+      audioFiles = [path];
+    }
+
+    await _addBookIfNotExists(
+      path,
+      isDirectory: isDir,
+      audioFiles: audioFiles,
+      forceUpdate: true,
+      overwriteMetadata: true,
+    );
+    return getBookByPath(path);
+  }
+
   Future<void> importSingleFile(String filePath) async {
     const audioExtensions = {
       '.mp3',
@@ -819,6 +849,7 @@ class LibraryService {
     required bool isDirectory,
     List<String>? audioFiles,
     bool forceUpdate = false,
+    bool overwriteMetadata = false,
   }) async {
     final existingBook = await _isar.books
         .where()
@@ -1016,25 +1047,48 @@ class LibraryService {
     }
 
     if (existingBook != null) {
+      String? replacedCoverPath;
       await _isar.writeTxn(() async {
         final fresh = await _isar.books.where().pathEqualTo(path).findFirst();
         if (fresh == null) return;
-        // Preserve anything the user has overridden by hand in the metadata
-        // editor. Only fill missing values or refresh structural file metadata.
-        final existingTitle = fresh.title;
-        if (existingTitle == null || existingTitle.isEmpty) {
-          fresh.title = (title != null && title.isNotEmpty)
-              ? title
-              : _cleanMetadataString(folderName);
+        if (overwriteMetadata) {
+          // Explicit reload from file: replace embedded metadata & artwork
+          // while preserving listening progress, bookmarks, and collections.
+          if (title != null && title.isNotEmpty) {
+            fresh.title = title;
+          } else if (fresh.title == null || fresh.title!.isEmpty) {
+            fresh.title = _cleanMetadataString(folderName);
+          }
+          if (author != null && author.isNotEmpty) fresh.author = author;
+          if (album != null && album.isNotEmpty) fresh.album = album;
+          if (narrator != null && narrator.isNotEmpty) {
+            fresh.narrator = narrator;
+          }
+          if (description != null && description.isNotEmpty) {
+            fresh.description = description;
+          }
+          if (coverPath != null && coverPath != fresh.coverPath) {
+            replacedCoverPath = fresh.coverPath;
+            fresh.coverPath = coverPath;
+          }
+        } else {
+          // Preserve anything the user has overridden by hand in the metadata
+          // editor. Only fill missing values or refresh structural file metadata.
+          final existingTitle = fresh.title;
+          if (existingTitle == null || existingTitle.isEmpty) {
+            fresh.title = (title != null && title.isNotEmpty)
+                ? title
+                : _cleanMetadataString(folderName);
+          }
+          fresh.author = fresh.author ?? author;
+          fresh.album = fresh.album ?? album;
+          fresh.narrator = fresh.narrator ?? narrator;
+          fresh.coverPath = fresh.coverPath ?? coverPath;
+          fresh.description = fresh.description ?? description;
         }
-        fresh.author = fresh.author ?? author;
-        fresh.album = fresh.album ?? album;
-        fresh.narrator = fresh.narrator ?? narrator;
         fresh.durationSeconds = duration > 0 ? duration : fresh.durationSeconds;
-        fresh.coverPath = fresh.coverPath ?? coverPath;
         fresh.audioFiles = audioFiles;
         fresh.isDirectory = isDirectory;
-        fresh.description = fresh.description ?? description;
         fresh.filesMetadata = fileMetaList.isNotEmpty
             ? fileMetaList
             : fresh.filesMetadata;
@@ -1043,6 +1097,9 @@ class LibraryService {
             : fresh.internalChapters;
         await _isar.books.put(fresh);
       });
+      if (replacedCoverPath != null) {
+        await _deleteUnreferencedCovers([replacedCoverPath!]);
+      }
     } else {
       final book = Book(
         path: path,

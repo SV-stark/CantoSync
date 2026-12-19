@@ -27,8 +27,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     Series, Mark Finished, Reset Progress).
   - Automatic library folder watching (`Directory.watch`) with debounced
     rescanning.
-  - Online metadata and cover art lookup via Open Library in `MetadataEditor`,
-    plus a local `Change Cover` picker.
+  - Online metadata and cover art lookup via Audible (with selectable `US`, `UK`,
+    `AU`, `CA`, `DE`, `FR`, and `JP` regional catalogues) and Open Library in
+    `MetadataEditor`, importing title, author, narrator, series, description,
+    and cover art, plus surfacing search errors and a local `Change Cover`
+    picker.
+  - Dedicated `Reload Metadata` / `Reload File` action in `BookInfoDialog` and
+    `MetadataEditor` (`LibraryService.reloadBookMetadata`) to re-import
+    embedded file metadata and artwork without affecting listening progress,
+    bookmarks, or collections.
   - Collapsible Collections sidebar with per-collection book counts, now-playing
     card/tile indicators, drag-and-drop import highlight, and hover quick
     actions on book cards.
@@ -53,6 +60,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed & Fixed
 
+- **Shortcuts & hotkeys (#51)**: changed the default `toggleViewMode` shortcut
+  from `Ctrl+V` to `Ctrl+Shift+V` to avoid colliding with OS paste, and scoped
+  non-media shortcuts to `HotKeyScope.inapp` on Windows/macOS so modifier
+  combos no longer hijack other applications.
+- **Navigation & window chrome (#51)**: added a back button to
+  `KeyboardShortcutsScreen` and expanded `DragToMoveArea` to cover the full
+  title bar width outside the 138px window caption buttons.
 - **Dark glass surface for `GlassPlayerCard`** so white player typography and
   controls remain legible in Light Mode.
 - **Logic & concurrency fixes**: cleared `_currentBook` immediately on

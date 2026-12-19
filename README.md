@@ -38,9 +38,9 @@
 | 🎨 **Fluent Design** | Built with `fluent_ui`, supporting Light, Dark, and System themes, plus customizable player themes, waveform, and cover reflection. |
 | 🎵 **Mini-Player & System Tray** | Persistent mini-player across all screens, system tray controls (Windows & Linux), and window size, position, and maximized state restored across launches. |
 | ⏲️ **Sleep Timer** | Timed countdown or End-of-Chapter auto-pause with smooth volume fade-out. |
-| ⌨️ **Keyboard Shortcuts** | Customizable in-app and global hotkeys with conflict detection. |
+| ⌨️ **Keyboard Shortcuts** | Customizable shortcuts with conflict detection. Non-media shortcuts stay scoped in-app on Windows/macOS so they never hijack other applications. |
 | 📊 **Listening Statistics** | Track daily listening activity, streaks, author analytics, average playback speed, completion tracking, daily goal progress, and a weekly listening pattern chart, with This Week / Last 30 Days / This Year / All Time filters. |
-| 📝 **Metadata Editor** | Edit book titles, authors, series, descriptions, and custom cover art directly in the app, with online metadata and cover art lookup via Open Library. |
+| 📝 **Metadata Editor** | Edit book titles, authors, narrators, series, descriptions, and custom cover art directly in the app, reload embedded file metadata/artwork without losing progress, bookmarks, or collections, and search online via Audible, iTunes / Apple Books (with selectable regional catalogues), or Open Library. |
 | 🎚️ **Audio Processing** | Playback speed control with per-book speed and equalizer preset memory, equalizer presets (Flat, Spoken Word, Bass Boost, Treble Boost), configurable skip intervals, skip silence, loudness & dynamic volume normalization, voice clarity, mono downmix, 200% volume boost, and output device selection. |
 | 🧹 **Orphaned File Cleaner** | Scan and purge database records for missing or deleted audio files. |
 | 💾 **Backup & Restore** | Export and restore a full JSON backup covering progress, bookmarks, settings, keyboard shortcuts, and listening statistics. |
@@ -56,7 +56,7 @@
 - **State & Codegen**: [hooks_riverpod](https://pub.dev/packages/hooks_riverpod), [riverpod_annotation](https://pub.dev/packages/riverpod_annotation), [flutter_hooks](https://pub.dev/packages/flutter_hooks), & [freezed](https://pub.dev/packages/freezed)
 - **Database**: [Isar Community](https://pub.dev/packages/isar_community)
 - **Metadata Extraction**: [metadata_audio](https://pub.dev/packages/metadata_audio)
-- **Online Metadata**: [Open Library](https://openlibrary.org) search via [http](https://pub.dev/packages/http)
+- **Online Metadata**: [Audible](https://www.audible.com), [iTunes / Apple Books](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/index.html), & [Open Library](https://openlibrary.org) search via [http](https://pub.dev/packages/http)
 - **Desktop Integration**: [window_manager](https://pub.dev/packages/window_manager), [hotkey_manager](https://pub.dev/packages/hotkey_manager), [tray_manager](https://pub.dev/packages/tray_manager), [desktop_drop](https://pub.dev/packages/desktop_drop), & [file_picker](https://pub.dev/packages/file_picker)
 - **Streams & Utilities**: [rxdart](https://pub.dev/packages/rxdart), [gap](https://pub.dev/packages/gap), [fpdart](https://pub.dev/packages/fpdart), & [fast_immutable_collections](https://pub.dev/packages/fast_immutable_collections)
 
@@ -142,7 +142,7 @@ flutter build linux --release
 - [x] **Equalizer & Audio Filters**: Built-in audio presets, skip silence, loudness & dynamic normalization, voice clarity, mono downmix, 200% volume boost, and output device switching.
 - [x] **Library Grouping & Search**: Group by Author, Series, or Collections with search and Grid/List views.
 - [x] **Sort, Filters & Batch Actions**: Sort by Recently Played/Title/Author/Progress, filter by listening status, and act on multiple books at once.
-- [x] **Online Metadata Lookup**: Search Open Library for book metadata and cover art.
+- [x] **Online Metadata Lookup**: Search Audible, iTunes / Apple Books (with regional catalogues), and Open Library for book metadata and cover art, plus one-click Reload Metadata from File.
 - [x] **Backup & Restore**: Full JSON export and import of progress, bookmarks, settings, shortcuts, and statistics.
 - [x] **Auto-Updater**: Automatic update checking and notifications.
 - [x] **Per-Book Audio DSP**: Per-book equalizer presets and playback speed memory.

@@ -76,7 +76,11 @@ class _KeyboardShortcutsScreenState
                                   color: Colors.warningPrimaryColor,
                                 )
                               : const Icon(FluentIcons.keyboard_classic),
-                          title: Text(shortcut.description),
+                          title: Text(
+                            shortcut.description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           subtitle: isConflict
                               ? const Text(
                                   'Conflicting shortcut',
@@ -238,25 +242,41 @@ class _EditShortcutDialogState extends State<_EditShortcutDialog> {
           const SizedBox(height: 24),
           const Text('Modifiers:'),
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Checkbox(
-                checked: _ctrl,
-                onChanged: (v) => setState(() => _ctrl = v ?? false),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    checked: _ctrl,
+                    onChanged: (v) => setState(() => _ctrl = v ?? false),
+                  ),
+                  const Text('Ctrl'),
+                ],
               ),
-              const Text('Ctrl'),
-              const SizedBox(width: 16),
-              Checkbox(
-                checked: _alt,
-                onChanged: (v) => setState(() => _alt = v ?? false),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    checked: _alt,
+                    onChanged: (v) => setState(() => _alt = v ?? false),
+                  ),
+                  const Text('Alt'),
+                ],
               ),
-              const Text('Alt'),
-              const SizedBox(width: 16),
-              Checkbox(
-                checked: _shift,
-                onChanged: (v) => setState(() => _shift = v ?? false),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    checked: _shift,
+                    onChanged: (v) => setState(() => _shift = v ?? false),
+                  ),
+                  const Text('Shift'),
+                ],
               ),
-              const Text('Shift'),
             ],
           ),
           const SizedBox(height: 16),

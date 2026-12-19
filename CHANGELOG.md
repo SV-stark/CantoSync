@@ -27,11 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     Series, Mark Finished, Reset Progress).
   - Automatic library folder watching (`Directory.watch`) with debounced
     rescanning.
-  - Online metadata and cover art lookup via Audible (with selectable `US`, `UK`,
-    `AU`, `CA`, `DE`, `FR`, and `JP` regional catalogues) and Open Library in
-    `MetadataEditor`, importing title, author, narrator, series, description,
-    and cover art, plus surfacing search errors and a local `Change Cover`
-    picker.
+  - Online metadata and cover art lookup via Audible, iTunes / Apple Books
+    (both with selectable `US`, `UK`, `AU`, `CA`, `DE`, `FR`, and `JP` regional
+    catalogues), and Open Library in `MetadataEditor`, importing title, author,
+    narrator, series, description, and cover art, plus surfacing search errors
+    and a local `Change Cover` picker.
   - Dedicated `Reload Metadata` / `Reload File` action in `BookInfoDialog` and
     `MetadataEditor` (`LibraryService.reloadBookMetadata`) to re-import
     embedded file metadata and artwork without affecting listening progress,
@@ -64,6 +64,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `Ctrl+V` to `Ctrl+Shift+V` to avoid colliding with OS paste, and scoped
   non-media shortcuts to `HotKeyScope.inapp` on Windows/macOS so modifier
   combos no longer hijack other applications.
+- **Dialog & shortcut text overflow fixes**: widened `MetadataEditor` and
+  `BookInfoDialog` to `640px`, moved `Reload Metadata from File` / `Search Online`
+  out of `ContentDialog.actions` into `Wrap` / cover-column layouts, wrapped
+  the online search filter bar and shortcut modifier checkboxes in `Wrap`, and
+  added ellipsis truncation on long titles and descriptions.
 - **Navigation & window chrome (#51)**: added a back button to
   `KeyboardShortcutsScreen` and expanded `DragToMoveArea` to cover the full
   title bar width outside the 138px window caption buttons.

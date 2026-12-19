@@ -97,4 +97,49 @@ void main() {
       expect(parseAudibleCatalogResponse('{"products": []}'), isEmpty);
     });
   });
+
+  group('parseItunesSearchResponse', () {
+    test('parses title, author, upgraded cover, html description, and year', () {
+      const jsonBody = '''
+{
+  "results": [
+    {
+      "collectionName": "Project Hail Mary",
+      "artistName": "Andy Weir",
+      "description": "<p>Ryland Grace is the <i>sole survivor</i>.</p>",
+      "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/100x100bb.jpg",
+      "releaseDate": "2021-05-04T07:00:00Z"
+    },
+    {
+      "trackName": "Dune"
+    }
+  ]
+}
+''';
+
+      final results = parseItunesSearchResponse(jsonBody);
+      expect(results.length, 2);
+
+      expect(results[0].title, 'Project Hail Mary');
+      expect(results[0].author, 'Andy Weir');
+      expect(results[0].description, 'Ryland Grace is the sole survivor.');
+      expect(
+        results[0].coverUrl,
+        'https://is1-ssl.mzstatic.com/image/thumb/600x600bb.jpg',
+      );
+      expect(results[0].firstPublishYear, 2021);
+      expect(results[0].source, MetadataSource.itunes);
+
+      expect(results[1].title, 'Dune');
+      expect(results[1].author, isNull);
+      expect(results[1].description, isNull);
+      expect(results[1].coverUrl, isNull);
+      expect(results[1].firstPublishYear, isNull);
+    });
+
+    test('returns empty list when results is missing or empty', () {
+      expect(parseItunesSearchResponse('{}'), isEmpty);
+      expect(parseItunesSearchResponse('{"results": []}'), isEmpty);
+    });
+  });
 }

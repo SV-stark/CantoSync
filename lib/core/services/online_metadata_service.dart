@@ -16,6 +16,7 @@ OnlineMetadataService onlineMetadataService(Ref ref) {
 
 enum MetadataSource {
   audible('Audible'),
+  itunes('iTunes / Apple Books'),
   openLibrary('Open Library');
 
   const MetadataSource(this.label);
@@ -23,16 +24,17 @@ enum MetadataSource {
 }
 
 enum AudibleRegion {
-  us('com', 'US'),
-  uk('co.uk', 'UK'),
-  au('com.au', 'AU'),
-  ca('ca', 'CA'),
-  de('de', 'DE'),
-  fr('fr', 'FR'),
-  jp('co.jp', 'JP');
+  us('com', 'us', 'US'),
+  uk('co.uk', 'gb', 'UK'),
+  au('com.au', 'au', 'AU'),
+  ca('ca', 'ca', 'CA'),
+  de('de', 'de', 'DE'),
+  fr('fr', 'fr', 'FR'),
+  jp('co.jp', 'jp', 'JP');
 
-  const AudibleRegion(this.tld, this.label);
+  const AudibleRegion(this.tld, this.countryCode, this.label);
   final String tld;
+  final String countryCode;
   final String label;
 }
 
@@ -123,6 +125,29 @@ class OnlineMetadataService {
           }
           return OnlineSearchOutcome(
             results: parseAudibleCatalogResponse(response.body),
+          );
+        case MetadataSource.itunes:
+          final uri = Uri.https('itunes.apple.com', '/search', {
+            'term': trimmed,
+            'media': 'audiobook',
+            'country': region.countryCode,
+            'limit': '10',
+          });
+          final response = await http
+              .get(uri, headers: {'Accept': 'application/json'})
+              .timeout(const Duration(seconds: 12));
+          if (response.statusCode != 200) {
+            logger.w(
+              'iTunes (${region.label}) search returned HTTP ${response.statusCode}',
+            );
+            return OnlineSearchOutcome(
+              results: const [],
+              errorMessage:
+                  'iTunes (${region.label}) returned HTTP ${response.statusCode}.',
+            );
+          }
+          return OnlineSearchOutcome(
+            results: parseItunesSearchResponse(response.body),
           );
         case MetadataSource.openLibrary:
           final uri = Uri.https('openlibrary.org', '/search.json', {
@@ -298,6 +323,54 @@ List<OnlineBookResult> parseAudibleCatalogResponse(String responseBody) {
         coverUrl: coverUrl,
         firstPublishYear: year,
         source: MetadataSource.audible,
+      ),
+    );
+  }
+  return results;
+}
+
+List<OnlineBookResult> parseItunesSearchResponse(String responseBody) {
+  final decoded = json.decode(responseBody);
+  if (decoded is! Map<String, dynamic>) return const [];
+  final items = decoded['results'];
+  if (items is! List) return const [];
+
+  final results = <OnlineBookResult>[];
+  for (final item in items) {
+    if (item is! Map<String, dynamic>) continue;
+    final title = (item['collectionName'] ?? item['trackName'])
+        ?.toString()
+        .trim();
+    if (title == null || title.isEmpty) continue;
+
+    final author = item['artistName']?.toString().trim();
+
+    String? description;
+    final rawDesc = item['description'];
+    if (rawDesc is String && rawDesc.trim().isNotEmpty) {
+      description = _stripHtml(rawDesc);
+    }
+
+    String? coverUrl;
+    final rawArtwork = item['artworkUrl100']?.toString().trim();
+    if (rawArtwork != null && rawArtwork.isNotEmpty) {
+      coverUrl = rawArtwork.replaceFirst('100x100bb', '600x600bb');
+    }
+
+    int? year;
+    final releaseDate = item['releaseDate']?.toString().trim();
+    if (releaseDate != null && releaseDate.length >= 4) {
+      year = int.tryParse(releaseDate.substring(0, 4));
+    }
+
+    results.add(
+      OnlineBookResult(
+        title: title,
+        author: (author != null && author.isNotEmpty) ? author : null,
+        description: description,
+        coverUrl: coverUrl,
+        firstPublishYear: year,
+        source: MetadataSource.itunes,
       ),
     );
   }

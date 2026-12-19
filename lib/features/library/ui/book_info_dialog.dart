@@ -73,8 +73,12 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
     final theme = FluentTheme.of(context);
 
     return ContentDialog(
-      title: Text(book.title ?? 'Unknown'),
-      constraints: const BoxConstraints(maxWidth: 600),
+      title: Text(
+        book.title ?? 'Unknown',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      constraints: const BoxConstraints(maxWidth: 640),
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,9 +123,44 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
                       width: 150,
                       child: FilledButton(
                         onPressed: _pickNewCover,
-                        child: const Text('Change Cover'),
+                        child: const Text(
+                          'Change Cover',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
+                    if (book.path != null) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: 150,
+                        child: Button(
+                          onPressed: _isReloadingMetadata
+                              ? null
+                              : _reloadMetadataFromFile,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (_isReloadingMetadata)
+                                const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: ProgressRing(strokeWidth: 2),
+                                )
+                              else
+                                const Icon(FluentIcons.refresh, size: 12),
+                              const SizedBox(width: 6),
+                              const Flexible(
+                                child: Text(
+                                  'Reload Metadata',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                   ],
                 ),
@@ -210,25 +249,6 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
               ],
             ),
           ),
-        if (book.path != null)
-          Button(
-            onPressed: _isReloadingMetadata ? null : _reloadMetadataFromFile,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_isReloadingMetadata)
-                  const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: ProgressRing(strokeWidth: 2),
-                  )
-                else
-                  const Icon(FluentIcons.refresh, size: 12),
-                const SizedBox(width: 6),
-                const Text('Reload Metadata'),
-              ],
-            ),
-          ),
         Button(
           onPressed: () {
             Navigator.pop(context);
@@ -237,7 +257,10 @@ class _BookInfoDialogState extends ConsumerState<BookInfoDialog> {
               builder: (context) => MetadataEditor(book: book),
             );
           },
-          child: const Text('Edit Metadata'),
+          child: const Text(
+            'Edit Metadata',
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         Button(
           child: const Text('Close'),

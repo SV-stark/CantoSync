@@ -218,6 +218,7 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
   Widget build(BuildContext context) {
     return ContentDialog(
       title: const Text('Edit Metadata'),
+      constraints: const BoxConstraints(maxWidth: 640),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -367,40 +368,47 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor> {
                 minLines: 3,
               ),
             ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (widget.book.path != null)
+                  Button(
+                    onPressed: _isReloadingFromFile ? null : _reloadFromFile,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_isReloadingFromFile)
+                          const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: ProgressRing(strokeWidth: 2),
+                          )
+                        else
+                          const Icon(FluentIcons.refresh, size: 12),
+                        const SizedBox(width: 6),
+                        const Text('Reload Metadata from File'),
+                      ],
+                    ),
+                  ),
+                Button(
+                  onPressed: _searchOnline,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(FluentIcons.globe, size: 12),
+                      SizedBox(width: 6),
+                      Text('Search Online'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
       actions: [
-        if (widget.book.path != null)
-          Button(
-            onPressed: _isReloadingFromFile ? null : _reloadFromFile,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_isReloadingFromFile)
-                  const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: ProgressRing(strokeWidth: 2),
-                  )
-                else
-                  const Icon(FluentIcons.refresh, size: 12),
-                const SizedBox(width: 6),
-                const Text('Reload File'),
-              ],
-            ),
-          ),
-        Button(
-          onPressed: _searchOnline,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(FluentIcons.globe, size: 12),
-              SizedBox(width: 6),
-              Text('Search Online'),
-            ],
-          ),
-        ),
         Button(
           child: const Text('Cancel'),
           onPressed: () => Navigator.pop(context),
@@ -475,7 +483,7 @@ class _OnlineMetadataSearchDialogState
   Widget build(BuildContext context) {
     return ContentDialog(
       title: const Text('Online Metadata Search'),
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: 600),
       content: SizedBox(
         height: 400,
         child: Column(
@@ -498,41 +506,53 @@ class _OnlineMetadataSearchDialogState
               ],
             ),
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text('Source:'),
-                const SizedBox(width: 8),
-                ComboBox<MetadataSource>(
-                  value: _source,
-                  items: MetadataSource.values
-                      .map(
-                        (s) => ComboBoxItem(value: s, child: Text(s.label)),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value == null || value == _source) return;
-                    setState(() => _source = value);
-                    _runSearch();
-                  },
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Source:'),
+                    const SizedBox(width: 8),
+                    ComboBox<MetadataSource>(
+                      value: _source,
+                      items: MetadataSource.values
+                          .map(
+                            (s) => ComboBoxItem(value: s, child: Text(s.label)),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null || value == _source) return;
+                        setState(() => _source = value);
+                        _runSearch();
+                      },
+                    ),
+                  ],
                 ),
-                if (_source == MetadataSource.audible) ...[
-                  const SizedBox(width: 16),
-                  const Text('Region:'),
-                  const SizedBox(width: 8),
-                  ComboBox<AudibleRegion>(
-                    value: _region,
-                    items: AudibleRegion.values
-                        .map(
-                          (r) => ComboBoxItem(value: r, child: Text(r.label)),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value == null || value == _region) return;
-                      setState(() => _region = value);
-                      _runSearch();
-                    },
+                if (_source != MetadataSource.openLibrary)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Region:'),
+                      const SizedBox(width: 8),
+                      ComboBox<AudibleRegion>(
+                        value: _region,
+                        items: AudibleRegion.values
+                            .map(
+                              (r) =>
+                                  ComboBoxItem(value: r, child: Text(r.label)),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value == null || value == _region) return;
+                          setState(() => _region = value);
+                          _runSearch();
+                        },
+                      ),
+                    ],
                   ),
-                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -565,7 +585,11 @@ class _OnlineMetadataSearchDialogState
                             '${r.series}${r.seriesIndex != null ? ' #${r.seriesIndex}' : ''}',
                         ];
                         return ListTile(
-                          title: Text('${r.title}$year'),
+                          title: Text(
+                            '${r.title}$year',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           subtitle: Text(
                             subtitleParts.join(' • '),
                             maxLines: 2,
